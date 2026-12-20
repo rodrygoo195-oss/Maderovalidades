@@ -1,0 +1,2573 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Madero Control</title>
+  <meta name="theme-color" content="#16a34a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Madero Control" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #131922;
+      --surface-2: #1a2230;
+      --border: #243041;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #16a34a;
+      --green-light: #22c55e;
+      --green-bg: rgba(22, 163, 74, 0.14);
+      --amber: #eab308;
+      --gold: #d99a26;
+      --amber-bg: rgba(234, 179, 8, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 84px;
+      line-height: 1.4;
+    }
+
+    .hidden { display: none !important; }
+    .container { max-width: 540px; margin: 0 auto; padding: 14px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .col { display: flex; flex-direction: column; gap: 6px; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    }
+    .b-green { background: var(--green-bg); color: #86efac; border: 1px solid rgba(34,197,94,.28); }
+    .b-yellow { background: var(--amber-bg); color: #fde047; border: 1px solid rgba(234,179,8,.3); }
+    .b-red { background: var(--red-bg); color: #fca5a5; border: 1px solid rgba(239,68,68,.3); }
+    .b-gray { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%;
+      min-height: 44px;
+      background: #0d131c;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--green-light); }
+    input:read-only, input:disabled, select:disabled { opacity: 0.72; cursor: not-allowed; }
+    .input-locked { border-color: rgba(34,197,94,.55) !important; background: rgba(22,163,74,.08) !important; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 44px; padding: 0 16px;
+      background: var(--green); color: #fff;
+      border: none; border-radius: 10px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      transition: filter .15s, transform .08s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-block { width: 100%; }
+    .btn-sm { min-height: 36px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239,68,68,.16); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
+    .btn-gold { background: var(--gold); color: #0b0f14; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-soft {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    /* Entry Gate */
+    #entry-gate {
+      position: fixed; inset: 0; z-index: 50;
+      background: radial-gradient(circle at top, #13202e 0%, var(--bg) 55%);
+      overflow-y: auto;
+      padding: 18px 14px 28px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .gate-card {
+      width: 100%; max-width: 440px;
+      background: rgba(19, 25, 34, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.45);
+    }
+    .brand-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: .2px; }
+    .ver-pill {
+      background: #4f46e5; color: #fff; font-size: 11px; font-weight: 700;
+      padding: 2px 7px; border-radius: 6px;
+    }
+    .perms-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .perm-item {
+      font-size: 11px; padding: 4px 8px; border-radius: 6px;
+      background: #0d131c; border: 1px solid var(--border);
+    }
+    .perm-ok { color: #86efac; border-color: rgba(34,197,94,.3); }
+    .perm-no { color: #64748b; }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(11, 15, 20, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    .topbar-inner { max-width: 540px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .store-title { font-size: 15px; font-weight: 800; }
+
+    /* Pills */
+    .pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .pills::-webkit-scrollbar { display: none; }
+    .pill {
+      white-space: nowrap;
+      min-height: 34px; padding: 0 12px;
+      border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .pill.active { background: var(--green-bg); color: #86efac; border-color: var(--green-light); }
+
+    /* Batch Cards */
+    .batch-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--green-light);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .batch-card.urgent { border-left-color: var(--red); }
+    .batch-card.warn { border-left-color: var(--amber); }
+
+    /* KPI Accordion */
+    .accordion {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .acc-head {
+      width: 100%; background: transparent; border: none; color: var(--text);
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; font-size: 14px; font-weight: 700; text-align: left;
+    }
+    .acc-body { padding: 0 14px 14px; border-top: 1px solid var(--border); }
+    .progress-track { height: 8px; background: #0d131c; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--gold)); transition: width .2s; }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(13, 19, 28, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    }
+    .nav-btn {
+      flex: 1; background: transparent; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 6px 4px; font-size: 11px; font-weight: 600; cursor: pointer; border-radius: 10px;
+    }
+    .nav-btn.active { color: var(--green-light); background: var(--green-bg); }
+    .nav-ico { font-size: 18px; line-height: 1; }
+
+    /* Toast & Modal */
+    #toast {
+      position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%);
+      z-index: 90; background: #0d131c; color: #fff;
+      border: 1px solid var(--green-light);
+      padding: 10px 14px; border-radius: 12px;
+      font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0,0,0,.5);
+      display: flex; align-items: center; gap: 8px; max-width: 92vw;
+    }
+    #modal-backdrop {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(0,0,0,.65);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .modal-sheet {
+      width: 100%; max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
+      padding: 18px 16px 24px;
+      max-height: 90vh; overflow-y: auto;
+    }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .stat-val { font-size: 18px; font-weight: 800; }
+    .audit-item { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .audit-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+
+  <!-- ENTRY GATE -->
+  <div id="entry-gate">
+    <div class="gate-card">
+      <div class="brand-row">
+        <span class="brand-title">MADERO CONTROL</span>
+        <span class="ver-pill">v20</span>
+      </div>
+      <div class="sub">Informe a filial, seu nome, cargo e chave de acesso para iniciar o turno.</div>
+
+      <label for="gate-code">Código da filial</label>
+      <input id="gate-code" placeholder="Ex: 0223" oninput="onGateCodeInput()" autocomplete="off" />
+      <div id="gate-code-status" class="sub" style="margin-top:4px;"></div>
+
+      <label for="gate-name">Nome oficial da unidade <span id="gate-lock-icon" class="hidden">🔒</span></label>
+      <input id="gate-name" placeholder="Preenchido automaticamente" />
+
+      <label for="gate-actor">Nome do responsável (auditoria)</label>
+      <input id="gate-actor" placeholder="Ex: João Silva" />
+      <div id="gate-actor-hint" class="sub hidden" style="color:#fde047;margin-top:4px;">Informe seu nome para o registro de auditoria.</div>
+
+      <label for="gate-role">Cargo (RBAC)</label>
+      <select id="gate-role" onchange="renderGatePerms()">
+        <option value="coordenador">Coordenador</option>
+        <option value="gerente" selected>Gerente</option>
+        <option value="gestor">Gestor</option>
+        <option value="go">G.O.</option>
+        <option value="administrativo">Administrativo</option>
+      </select>
+
+      <div class="card-soft" style="margin-top:10px;">
+        <div style="font-size:12px;font-weight:700;" id="gate-perms-title">Acessos de Gerente</div>
+        <div class="perms-grid" id="gate-perms-grid"></div>
+      </div>
+
+      <label for="gate-pin">Chave de acesso (PIN)</label>
+      <input id="gate-pin" type="password" placeholder="Digite sua chave de turno" autocomplete="off" />
+      <div class="sub" style="margin-top:4px;">1º acesso: use o PIN do cargo. Depois, este celular aceita a senha própria cadastrada.</div>
+
+      <button class="btn btn-block" style="margin-top:14px;" onclick="enterSystem()">ENTRAR NO SISTEMA</button>
+    </div>
+  </div>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="row" style="justify-content:flex-start;gap:6px;">
+          <span class="store-title" id="hdr-store">Cambuí (0223)</span>
+          <span class="ver-pill" style="font-size:10px;">v20</span>
+          <span id="hdr-lock-badge" class="badge b-yellow hidden">🔒 Mês fechado</span>
+          <span id="hdr-net-badge" class="badge b-green" style="font-size:10px;">● Online</span>
+        </div>
+        <div class="sub" id="hdr-actor">João Silva • Gerente</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="logoutShift()">Trocar turno</button>
+    </div>
+  </header>
+
+  <!-- MULTI-STORE SWITCHER (G.O. & Administrativo) -->
+  <div id="multi-store-bar" class="hidden" style="background:var(--surface);border-bottom:1px solid var(--border);padding:8px 14px;">
+    <div class="topbar-inner" style="flex-wrap:wrap;">
+      <div style="font-size:12px;font-weight:700;color:var(--green-light);">🏢 Trocar loja (Multi-unidade):</div>
+      <select id="multi-store-select" onchange="switchStoreFromBar(this.value)" style="flex:1;min-width:200px;min-height:36px;padding:6px 10px;font-size:13px;"></select>
+    </div>
+  </div>
+
+
+  <main class="container">
+    <!-- TAB: HOME / FEFO -->
+    <section id="tab-home">
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="stat-total" style="color:var(--green-light);">0</div>
+          <div class="sub">Lotes ativos</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-expired" style="color:var(--red);">0</div>
+          <div class="sub">Vencidos</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-today" style="color:var(--amber);">0</div>
+          <div class="sub">Vence hoje</div>
+        </div>
+      </div>
+
+      <div class="pills" id="fefo-pills" style="margin-bottom:10px;"></div>
+      <div id="batches-list"></div>
+    </section>
+
+    <!-- TAB: RECEBER -->
+    <section id="tab-receive" class="hidden">
+      <div class="card">
+        <strong>Recebimento / Novo Lote</strong>
+        <div class="sub">Cadastre produtos para monitoramento automático FEFO.</div>
+
+        <div class="card-soft" style="margin:10px 0 4px;border:1px dashed #3b82f6;background:rgba(37,99,235,0.08);">
+          <div style="font-size:12px;font-weight:700;color:#93c5fd;margin-bottom:6px;">
+            📷 Ler etiqueta com IA (foto da validade / lote)
+          </div>
+          <input id="labelPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanLabelPhoto(event)" />
+          <button type="button" id="btnScanLabel" class="btn btn-sm btn-block" style="background:#2563eb;" onclick="document.getElementById('labelPhotoInput').click()">
+            Tirar foto da etiqueta
+          </button>
+          <div id="ocrStatus" class="sub" style="margin-top:6px;">IA pronta para pré-aquecer em segundo plano.</div>
+          <img id="labelPreview" alt="Prévia da etiqueta" class="hidden" style="width:100%;max-height:180px;object-fit:contain;margin-top:8px;border-radius:8px;" />
+        </div>
+
+        <label for="rec-prod">Nome do produto</label>
+        <input id="rec-prod" placeholder="Ex: Hambúrguer Madero" />
+
+        <label for="rec-lot">Lote</label>
+        <input id="rec-lot" placeholder="Ex: L240518" />
+
+        <div class="row">
+          <div style="flex:1;">
+            <label for="rec-sector">Setor</label>
+            <select id="rec-sector">
+              <option value="Câmara Fria">Câmara Fria</option>
+              <option value="Empório">Empório</option>
+              <option value="Secos">Secos</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label for="rec-exp">Validade</label>
+            <input id="rec-exp" type="date" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div style="flex:1;">
+            <label for="rec-qty">Quantidade</label>
+            <input id="rec-qty" type="number" step="0.01" placeholder="Ex: 20" />
+          </div>
+          <div style="width:90px;">
+            <label for="rec-unit">Unid.</label>
+            <select id="rec-unit">
+              <option value="un">un</option>
+              <option value="kg">kg</option>
+              <option value="pct">pct</option>
+              <option value="cx">cx</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label for="rec-price">Custo unit. (R$)</label>
+            <input id="rec-price" type="number" step="0.01" placeholder="0,00" />
+          </div>
+        </div>
+
+        <button class="btn btn-block" style="margin-top:14px;" onclick="addBatch()">Registrar Lote</button>
+      </div>
+    </section>
+
+    <!-- TAB: CAIXA -->
+    <section id="tab-cash" class="hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <strong>Fechamento de Caixa (Hoje)</strong>
+            <div class="sub" id="cash-date-label"></div>
+          </div>
+          <span id="cash-status-badge" class="badge b-yellow">Pendente • lançar hoje</span>
+        </div>
+        <div class="row">
+          <input id="cash-value-input" type="number" step="0.01" placeholder="Valor do caixa (R$)" />
+          <button class="btn btn-sm" id="btn-save-cash" onclick="saveDailyCash()" style="min-width:110px;">Salvar caixa</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <strong>Histórico de Fechamentos</strong>
+            <div class="sub">Dia atual e meses anteriores da unidade ativa.</div>
+          </div>
+          <input id="cash-month-filter" type="month" onchange="renderCashHistory()" style="width:auto;min-height:36px;font-size:12px;padding:4px 8px;" />
+        </div>
+        <div class="stat-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px;">
+          <div class="stat-box">
+            <div class="stat-val" id="cash-month-total" style="color:var(--green-light);">R$ 0,00</div>
+            <div class="sub">Total do mês</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="cash-month-count">0</div>
+            <div class="sub">Dias lançados</div>
+          </div>
+        </div>
+        <div id="cash-history-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB: RELATÓRIOS -->
+    <section id="tab-reports" class="hidden">
+      <div class="card" id="losses-card">
+        <div class="row">
+          <div>
+            <strong>Perdas do mês (Descartes)</strong>
+            <div class="sub">Total registrado na unidade ativa.</div>
+          </div>
+          <div style="font-size:18px;font-weight:800;color:var(--red);" id="rep-total-loss">R$ 0,00</div>
+        </div>
+        <div style="margin-top:10px;" class="row-wrap">
+          <button class="btn btn-ghost btn-sm" onclick="exportLossesCsv()">Exportar CSV (Lotes & Descartes)</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="backup-box">
+        <div class="row" style="align-items:flex-start;">
+          <div>
+            <strong>Backup operacional (JSON)</strong>
+            <div class="sub">Exportação limpa (sem hashes de senha).</div>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button class="btn btn-ghost btn-sm" onclick="exportOperationalBackupJson()">Exportar</button>
+            <label class="btn btn-ghost btn-sm" style="margin:0;cursor:pointer;">
+              Importar
+              <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card hidden" id="security-box">
+        <strong>Segurança de acesso (PIN)</strong>
+        <div class="sub" style="margin-bottom:10px;">Altere sua chave ou gerencie as chaves dos cargos.</div>
+        <div class="row-wrap">
+          <button class="btn btn-ghost btn-sm" onclick="openChangePasswordModal()">Trocar minha senha</button>
+          <button class="btn btn-ghost btn-sm hidden" id="btn-reset-role-pin" onclick="resetRolePin()">Redefinir cargo</button>
+          <button class="btn btn-danger btn-sm hidden" id="btn-restore-defaults" onclick="restoreDefaultPinsAdmin()">Restaurar padrão</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>Audit Log</strong>
+          <select id="audit-filter" onchange="renderAuditLog()" style="width:auto;min-height:34px;font-size:12px;padding:4px 8px;">
+            <option value="ALL">Todos</option>
+            <option value="ACESSO">Acesso</option>
+            <option value="CAIXA">Caixa</option>
+            <option value="DESCARTE">Descarte</option>
+            <option value="KPI">KPI</option>
+            <option value="SEGURANÇA">Segurança</option>
+            <option value="BACKUP">Backup</option>
+          </select>
+        </div>
+        <div id="audit-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB: KPIs -->
+    <section id="tab-kpis" class="hidden">
+      <div class="card">
+        <div class="row">
+          <div>
+            <strong>Competência</strong>
+            <input id="kpi-month-input" type="month" onchange="renderKpis()" style="margin-top:4px;min-height:38px;" />
+          </div>
+          <div style="text-align:right;">
+            <div class="sub">Resultado Final</div>
+            <div style="font-size:26px;font-weight:800;color:var(--gold);" id="kpi-final-score">0%</div>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="kpi-progress-bar" style="width:0%;"></div>
+        </div>
+        <div class="row sub" style="margin-top:8px;">
+          <span>Base: <strong id="kpi-base-total" style="color:var(--text);">0%</strong></span>
+          <span>Mult. Delivery: <strong id="kpi-mult-delivery" style="color:var(--text);">1.00x</strong></span>
+          <span id="kpi-lock-status">Aberto</span>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn btn-sm" id="btn-save-kpis" onclick="saveKpisWithHistory()" style="flex:1;">Salvar KPIs</button>
+          <button class="btn btn-gold btn-sm hidden" id="btn-lock-kpi" onclick="toggleKpiMonthLock()">Fechar mês</button>
+        </div>
+      </div>
+      <div id="kpi-pillars-container"></div>
+    </section>
+
+    <!-- TAB: ADMIN -->
+    <section id="tab-admin" class="hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <strong>Painel Administrativo Multi-Unidade</strong>
+            <div class="sub">Resumo de caixas do dia, lotes vencidos e KPIs por loja.</div>
+          </div>
+          <span class="badge b-green">Admin</span>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="admin-store-search" placeholder="Filtrar loja por código ou nome..." oninput="renderAdminPanel()" style="min-height:36px;font-size:13px;padding:6px 10px;" />
+          <input id="admin-month-filter" type="month" onchange="renderAdminPanel()" style="width:auto;min-height:36px;font-size:12px;padding:4px 8px;" />
+        </div>
+        <div class="stat-grid" id="admin-summary-grid"></div>
+        <div id="admin-stores-overview"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <div>
+            <strong>Quem está usando o sistema (por loja)</strong>
+            <div class="sub">Sessões registradas neste navegador/dispositivo (sem backend central).</div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="clearInactiveSessions()">Limpar antigos</button>
+        </div>
+        <div id="admin-active-users"></div>
+      </div>
+
+      <div class="card">
+        <strong>Gerenciar / Cadastrar Lojas</strong>
+        <div class="sub">Adicione ou atualize códigos e nomes de unidades.</div>
+        <div class="row" style="margin-top:8px;">
+          <input id="adm-store-code" placeholder="Código (ex: 0999)" style="max-width:140px;" />
+          <input id="adm-store-name" placeholder="Nome da unidade" />
+        </div>
+        <button class="btn btn-sm btn-block" style="margin-top:8px;" onclick="adminSaveStore()">Salvar unidade</button>
+      </div>
+
+      <div class="card">
+        <strong>Relatório Consolidado & Manutenção</strong>
+        <div class="sub" style="margin-bottom:10px;">Exporte CSV de todas as lojas ou limpe dados de teste de uma unidade.</div>
+        <div class="row-wrap">
+          <button class="btn btn-ghost btn-sm" onclick="exportConsolidatedCsv()">Exportar CSV Consolidado</button>
+          <button class="btn btn-danger btn-sm" onclick="adminPurgeStoreBatches()">Limpar lotes da loja ativa</button>
+          <button class="btn btn-danger btn-sm" onclick="adminClearTestAudits()">Limpar logs de teste</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-home" onclick="showTab('home')">
+      <span class="nav-ico">🏠</span><span>Home</span>
+    </button>
+    <button class="nav-btn" id="nav-receive" onclick="showTab('receive')">
+      <span class="nav-ico">📦</span><span>Receber</span>
+    </button>
+    <button class="nav-btn" id="nav-cash" onclick="showTab('cash')">
+      <span class="nav-ico">💰</span><span>Caixa</span>
+    </button>
+    <button class="nav-btn" id="nav-reports" onclick="showTab('reports')">
+      <span class="nav-ico">📊</span><span>Relatórios</span>
+    </button>
+    <button class="nav-btn" id="nav-kpis" onclick="showTab('kpis')">
+      <span class="nav-ico">🎯</span><span>KPIs</span>
+    </button>
+    <button class="nav-btn hidden" id="nav-admin" onclick="showTab('admin')">
+      <span class="nav-ico">🛡️</span><span>Admin</span>
+    </button>
+  </nav>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden"></div>
+
+  <!-- MODAL -->
+  <div id="modal-backdrop" class="hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal-sheet" id="modal-content"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'madero_validade_v19';
+    const V18_STORAGE_KEY = 'madero_validade_v18_full';
+    const AUTH_SALT = 'madero_v19_salt_2026';
+
+    const OFFICIAL_STORES = {
+      '0016': 'CHAPECO CTN-RU-F',
+      '0038': 'PALLADIUM PONTA G. STH-SH-F',
+      '0047': 'PALMEIRA CTN-BR-F',
+      '0074': 'GUARAPUAVA CTN-BR-F',
+      '0101': 'Curitiba Batel',
+      '0114': 'HB AGUA VERDE TRK-RU-P',
+      '0145': 'São Paulo Jardins',
+      '0164': 'NOVA AMERICA STH-SH-P',
+      '0166': 'CAXIAS CTN-SH-P',
+      '0167': 'CENTER NORTE STH-SH-P',
+      '0168': 'BH SHOPPING STH-SH-P',
+      '0169': 'CASCAVEL STH-SH-P',
+      '0171': 'TAMBORE STH-SH-P',
+      '0172': 'CIDADE SAO PAULO STH-SH-P',
+      '0174': 'GALLERIA CAMPINAS STH-SH-P',
+      '0175': 'NAZARET CTN-RU-P',
+      '0176': 'RIO SUL STH-SH-P',
+      '0177': 'HB SANTO AMARO TRK-RU-P',
+      '0178': 'ARICANDUVA STH-SH-P',
+      '0179': 'WASHINGTON LUIS CTN-RU-P',
+      '0180': 'BARRA VELHA CTN-BR-P',
+      '0181': 'HB ITAJAI TRK-RU-P',
+      '0182': 'ARARANGUA CTN-BR-P',
+      '0183': 'CONTINENTE SC STH-SH-P',
+      '0184': 'GARTEN JOINVILLE STH-SH-P',
+      '0185': 'ELDORADO STH-SH-P',
+      '0187': 'MORUMBI STH-SH-P',
+      '0188': 'ANALIA FRANCO STH-SH-P',
+      '0190': 'SERRAZUL CTN-BR-P',
+      '0191': 'PARK SHOP. MAIA STH-SH-P',
+      '0192': 'PARQUE DA CIDADE STH-SH-P',
+      '0193': 'PADRE ANCHIETA CTN-RU-P',
+      '0194': 'HB 18 DO FORTE TRK-RU-P',
+      '0195': 'HB ASSIS BRASIL TRK-RU-P',
+      '0196': 'PUC POA CTN-RU-P',
+      '0197': 'ANITA CTN-RU-P',
+      '0198': 'HB CANOAS TRK-RO-P',
+      '0199': 'BOULEVARD CTN-SH-P',
+      '0200': 'NOVO HAMBURGO CTN-R-P',
+      '0201': 'IGUATEMI POA STH-SH-P',
+      '0202': 'ALLESBLAU CTN-BR-P',
+      '0204': 'HB PASSO FUNDO TRK-RU-P',
+      '0205': 'PRAIA DE BELAS STH-SH-P',
+      '0206': 'JERONIMO FLAMBOYANT BGR-SH-P',
+      '0207': 'PASSEIO DAS AGUAS BGR-SH-P',
+      '0208': 'RIBEIRAO PRETO STH-SH-P',
+      '0209': 'BAURU STH-SH-P',
+      '0210': 'SANTA URSULA BGR-SH-P',
+      '0211': 'CAMPINAS STH-SH-P',
+      '0212': 'CARVALHO PINTO CTN-BR-P',
+      '0213': 'SANTO ANDRE CTN-RU-P',
+      '0214': 'IMIGRANTES CTN-BR-P',
+      '0215': 'SAO CAETANO STH-SH-P',
+      '0216': 'MIRASSOL CTN-BR-P',
+      '0217': 'FOZ DO IGUACU STH-SH-P',
+      '0218': 'PIRACICABA STH-SH-P',
+      '0219': 'PINHEIROS CTN-RU-P',
+      '0221': 'HB AMERICANA TRK-RU-P',
+      '0222': 'VILLA LOBOS CTN-RU-P',
+      '0223': 'Cambuí',
+      '0224': 'RIO PRETO IGUATEMI STH-SH-P',
+      '0225': 'FLAMBOYANT STH-SH-P',
+      '0227': 'PALMAS CTN-SH-P',
+      '0228': 'CAMPO GRANDE STH-SH-P',
+      '0229': 'SP MARKET STH-SH-P',
+      '0230': 'VITORIA STH-SH-P',
+      '0231': 'VILA VELHA STH-SH-P',
+      '0232': 'MARINGA CATUAI STH-SH-P',
+      '0233': 'CATUAI LONDRINA STH-SH-P',
+      '0234': 'IGUATEMI ESPLANADA STH-SH-P',
+      '0235': 'PATIO OSASCO CTN-SH-P',
+      '0236': 'RIOMAR FORTALEZA STH-SH-P',
+      '0237': 'RIOMAR RECIFE STH-SH-P',
+      '0238': 'SHOPPING RECIFE STH-SH-P',
+      '0239': 'HB SALVADOR BGR-SH-P',
+      '0240': 'SALVADOR BARRA STH-SH-P',
+      '0241': 'RIOMAR ARACAJU STH-SH-P',
+      '0242': 'SHOPPING CIDADE BH STH-SH-P',
+      '0243': 'JERONIMO BH SHOPPING BGR-SH-P',
+      '0244': 'UBERABA CTN-SH-P',
+      '0246': 'BH CIDADE ADM CTN-BR-P',
+      '0249': 'CONSELHEIRO NEBIAS CTN-RU-P',
+      '0250': 'VILA OLIMPIA STH-SH-P',
+      '0252': 'TABOAO DA SERRA CTN-SH-P',
+      '0253': 'JUNDIAI STH-SH-P',
+      '0255': 'MOOCA STH-SH-P',
+      '0256': 'INDAIATUBA CTN-SH-P',
+      '0257': 'PRESTES MAIA CTN-RU-P',
+      '0258': 'RIO NEW YORK BARRA STH-SH-P',
+      '0259': 'PARK SHOP CAMPO G RJ STH-SH-P',
+      '0260': 'RIO LEBLON STH-SH-P',
+      '0261': 'NORTE SHOPPING STH-SH-P',
+      '0262': 'VILLAGE MALL RIO STH-SH-P',
+      '0263': 'CAMPO LARGO CTN-BR-P',
+      '0264': 'FLORIANOPOLIS STH-SH-P',
+      '0265': 'AEROTOWN CTN-AE-P',
+      '0266': 'BOULEVARD BH STH-SH-P',
+      '0267': 'FRANCISCO MORATO CTN-RU-P',
+      '0268': 'TAUBATE CTN-SH-P',
+      '0269': 'ROSEIRA CTN-BR-P',
+      '0270': 'LORENA CTN-BR-P',
+      '0271': 'UBERLANDIA SHOP STH-SH-P',
+      '0272': 'JK MALL CTN-RU-P',
+      '0273': 'BRASILIA ID STH-SH-P',
+      '0274': 'PATIO BRASIL STH-SH-P',
+      '0275': 'BRASILIA PARK STH-SH-P',
+      '0276': 'AGUAS CLARAS CTN-RU-P',
+      '0277': 'SAKAMOTO CTN-BR-P',
+      '0278': 'UMUARAMA CTN-BR-P',
+      '0279': 'IGUATEMI FORTALEZA STH-SH-P',
+      '0280': 'BELEM GRAO PARA STH-SH-P',
+      '0281': 'BOULEVARD BELEM STH-SH-P',
+      '0282': 'IGUATEMI BRASILIA STH-SH-P',
+      '0283': 'SINUELO CTN-BR-P',
+      '0284': 'AEROPORTO BRASILIA STH-AE-P',
+      '0287': 'PRIMAVERA CTN-RU-P',
+      '0288': 'INES PEREIRA CTN-RU-P',
+      '0289': 'ESTACAO CUIABA STH-SH-P',
+      '0290': 'NATAL STH-SH-P',
+      '0292': 'PLAZA SUL SHOPPING STH-SH-P',
+      '0293': 'BRASCAN STH-RU-P',
+      '0294': 'UNIAO OSASCO STH-SH-P',
+      '0295': 'SHOPPING LIMEIRA CTN-SH-P',
+      '0296': 'JUNDIAI L. LATORRE CTN-RU-P',
+      '0297': 'BLUMENAU STH-SH-P',
+      '0298': 'HB ITAPEMA TRK-RO-P',
+      '0299': 'BALNEARIO CAMBORIU STH-RU-P',
+      '0300': 'BALNEARIO SHOPPING STH-SH-P',
+      '0301': 'JERONIMO BURITIS TRK-RU-P',
+      '0302': 'PLAZA NITEROI STH-SH-P',
+      '0303': 'SALVADOR STH-SH-P',
+      '0304': 'SANTOS DUMONT STH-AE-P',
+      '0305': 'VILA ANDRADE CTN-RU-P',
+      '0306': 'BOULEVARD MOGI GUACU CTN-SH-P',
+      '0309': 'JERONIMO GRAND PLAZA BGR-SH-P',
+      '0311': 'PRAIAMAR STH-SH-P',
+      '0312': 'BARUERI ED. AMAZONIA STH-RU-P',
+      '0313': 'SHOPPING TIJUCA STH-SH-P',
+      '0315': 'PM CASTELLO BRANCO HBD-RO-P',
+      '0318': 'POSTO MAMAO PIRAI CTN-BR-P',
+      '0319': 'AUGUSTO TOLLE CTN-RU-P',
+      '0321': 'GUARUJA CTN-RU-P',
+      '0322': 'AZEVEDO SOARES CTN-RU-P',
+      '0323': 'MORUMBI CTN-RU-P',
+      '0328': 'GOIANIA T10 CTN-RU-P',
+      '0332': 'DEL REY STH-SH-P',
+      '0333': 'RIO DESIGN BARRA STH-SH-P',
+      '0334': 'HB FRANCA TRK-RU-P',
+      '0340': 'VALINHOS CTN-BR-P',
+      '0341': 'AV. DAS TORRES SJP CTN-R-P',
+      '0345': 'PATIO PAULISTA STH-RU-P',
+      '0350': 'JARDIM SUL STH-SH-P',
+      '0352': 'PM CONVENIENC. CASTELLO BRANCO',
+      '0353': 'JOINVILLE STH-SH-P',
+      '0354': 'PALLADIUM STH-SH-P',
+      '0355': 'CABRAL STH-RU-P',
+      '0356': 'CHAMPAGNAT STH-RU-P',
+      '0357': 'MUELLER BGR-SH-P',
+      '0358': 'ESTACAO CTBA STH-SH-P',
+      '0359': 'CURITIBA SHOP BGR-SH-P',
+      '0360': 'PATIO BATEL STH-SH-P',
+      '0361': 'BATEL STH-RU-P',
+      '0362': 'JARDIM DAS AMERICAS BGR-SH-P',
+      '0363': 'COMENDADOR STH-RU-P',
+      '0364': 'GOIANIA STH-SH-P',
+      '0365': 'JARDIM SOCIAL STH-RU-P',
+      '0366': 'PRIME DURSKI STH-R-P',
+      '0367': 'CONGONHAS BGR-AE-P',
+      '0368': 'CENTERVALE STH-SH-P',
+      '0371': 'VILLA ROMANA STH-SH-P',
+      '0372': 'ROUTE 60 CTN-RO-P',
+      '0373': 'MARINGA PARK SHOPPING STH-SH-P',
+      '0374': 'GRANJA VIANNA STH-SH-P',
+      '0375': 'JACAREPAGUA BGR-SH-P',
+      '0376': 'HB TOALDO TULIO TRK-RU-P',
+      '0377': 'PARK BARIGUI STH-SH-P',
+      '0378': 'TIETE PLAZA SHOP STH-SH-P',
+      '0379': 'HB POSTO SIA TRK-RU-P',
+      '0380': 'WEST PLAZA SHOP STH-SH-P',
+      '0381': 'GRAND PLAZA SHOP STH-SH-P',
+      '0382': 'ANCHIETA GARDEN STH-SH-P',
+      '0384': 'METRO TATUAPE SHOP STH-SH-P',
+      '0385': 'MACEIO STH-SH-P',
+      '0386': 'HB AMERICAS STH-SH-P',
+      '0387': 'METRO SANTA CRUZ STH-SH-P',
+      '0388': 'TAGUATINGA STH-SH-P',
+      '0389': 'CAMPINAS SHOPPING STH-SH-P',
+      '0390': 'MD QUADRATA CABRAL EMP-RU-P',
+      '0391': 'MD ECOVILLE EMP-RU-P',
+      '0392': 'INTER GUARULHOS STH-SH-P',
+      '0396': 'MD AGUA VERDE EMP-RU-P',
+      '0399': 'APOLONIA DARK-KITCHEN BALNEARIO DK',
+      'H001': 'BURITIS CTN-RU-P',
+      'H003': 'HB PALLADIUM BGR-SH-P',
+      'H004': 'AFONSO PENA STH-AE-P',
+      'H005': 'HB ATIBAIA CALAB TRK-BR-P',
+      'H007': 'HB LONDRINA TB TRK-RU-P',
+      'H008': 'HB RIO CLARO TRK-RU-P',
+      'H009': 'HB PRAIA BRAVA TRK-RU-P',
+      'H010': 'HB MAXI SHOP JUNDIAI BGR-SH-P',
+      'H011': 'HB PARAGUAI STH-SH-P',
+      'H012': 'HB GLORIA JOINVILLE TRK-RU-P',
+      'H013': 'HB BARRA METROPOLITANO RJ STH-SH',
+      'H014': 'HB RIO POTY STH-SH-P',
+      'H015': 'HB SOROCABA JUVENAL DOS CAMPOS',
+      'H016': 'HB SO MARCAS EMP-RU-P',
+      'H017': 'HB DA ILHA STH-SH-P',
+      'H018': 'HB SAO PEDRO ALDEIA TRK-RU-P',
+      'H019': 'HB RIBEIRAO PRETO TRK-RU-P',
+      'H021': 'HB PELOTAS CTN-RU-P',
+      'H022': 'HB PINHAIS CTN-RU-P',
+      'H023': 'HB MAIS SHOPPING BGR-SH-P',
+      'J005': 'JERONIMO ANALIA F. BGR-SH-P',
+      'J006': 'HB SERRAZUL TRK-BR-P',
+      'J007': 'JERONIMO BARRA SHOP BGR-SH-P',
+      'J008': 'JERONIMO ESTACAO CTBA BGR-SH-P',
+      'J010': 'HB ABC ST ANDRE BGR-SH-P',
+      'J011': 'HB SHOP CTBA BGR-SH-P',
+      'J012': 'JERONIMO WEST PLAZA BGR-SH-P',
+      'J013': 'HB DF PLAZA BGR-SH-P',
+      'J014': 'HB PAINEIRAS TRK-RU-P',
+      'J015': 'HB ALECRINS TRK-RU-P',
+      'J016': 'HB HABITAT BGR-RU-P',
+      'J017': 'HB IGUATEMI POA BGR-SH',
+      'J018': 'HB PIER 21 BGR-SH-P',
+      'J019': 'JERONIMO TATUAPE BGR-SH-P',
+      'J020': 'HB BELA VISTA BGR-R-P',
+      'J021': 'HB ALPHAVILLE TRK-RU-P',
+      'J022': 'JERONIMO FLORIANOP. BGR-SH-P',
+      'J023': 'HB PANAMBY TRK-RU-P',
+      'J024': 'JERONIMO R. FORTALEZA BGR-SH-P',
+      'J026': 'HB PONTA GROSSA TRK-RU-P',
+      'J027': 'HB RAMOS BATISTA BGR-RU-P',
+      'J029': 'JERONIMO CARVALHO P TRK-BR-P',
+      'J030': 'JERONIMO UBERLANDIA TRK-RU-P',
+      'J031': 'HB S. JOSE DOS CAMPOS TRK-RU-P',
+      'J032': 'HB G GRONCHI TRK-RU-P',
+      'J033': 'JERONIMO BALNEARIO BGR-SH-P',
+      'J034': 'HB BARAO DE PENEDO TRK-RU-P',
+      'J035': 'JERONIMO NOVA AMERICA BGR-SH-P',
+      'J036': 'JERONIMO MILLENIUM BGR-RU-P',
+      'J037': 'HB MAUA PLAZA BGR-SH-P',
+      'J038': 'HB LITORAL PLAZA BGR-SH-P',
+      'J040': 'JERONIMO TAMBORE PRC-SH-P',
+      'J041': 'METROPOLE STH-SH-P',
+      'J042': 'HB GUARULHOS BGR-SH-P',
+      'J043': 'HB OSCAR FREIRE BGR-RU-P',
+      'J044': 'HB TENENTE SALES TRK-RU-P',
+      'J045': 'HB LONDRINA TRK-RU-P',
+      'J047': 'HB ANDALO TRK-RU-P',
+      'J048': 'ACOCE STH-RU-P',
+      'J049': 'HB LIGHT BGR-SH-P',
+      'J050': 'JERONIMO SHOP. UBERL. PCA-SH-P',
+      'J051': 'JERONIMO SP MARKET BGR-SH-P',
+      'J052': 'HB TOP CENTER BGR-SH-P',
+      'J053': 'VILA MARIANA BGR-RU-P',
+      'J054': 'JERONIMO GOIANIA SHOP PCA-SH-P',
+      'J055': 'QUATA BGR-RU-P',
+      'J056': 'PRAIA DO PEPE STH-RU-P',
+      'J057': 'HB S. DUMONT BGR-AE-P',
+      'J058': 'HB BANDEIRANTES BGR-RU-P',
+      'J060': 'ICARAI BGR-RU-P',
+      'J061': 'HB GUARUJA TRK-RU-P',
+      'J063': 'HB BARUERI BGR-SH-P',
+      'J064': 'HB MONTE SERRAT BGR-RU-P',
+      'J065': 'HB WASHINGTON LUIS BGR-RU-P',
+      'J066': 'HB ITAQUERA BGR-SH-P',
+      'J067': 'JABAQUARA BGR-RU-P',
+      'J068': 'HB PIRACICABA TRK-RU-P',
+      'J069': 'IGUATEMI CAMPINAS STH-SH-P',
+      'J070': 'HB TAQUARI TRK-BR-P',
+      'J071': 'HB CASCAVEL TRK-RU-P',
+      'J072': 'HB JOINVILLE TRK-RU-P',
+      'J073': 'HB MARINGA TRK-RU-P',
+      'J074': 'GRAMADO BGR-RU-P',
+      'J075': 'HB BAURU TRK-RU-P',
+      'J076': 'HB CRICIUMA TRK-RU-P',
+      'J077': 'JERONIMO ARICANDUVA BGR-SH-P',
+      'J078': 'HB ESTACAO BH BGR-SH-P',
+      'J080': 'HB INDAIATUBA TRK-R-P',
+      'J081': 'HB MUNHOZ DA ROCHA TRK-RU-P',
+      'J082': 'GOIANIA T4 CTN-RU-P',
+      'J083': 'JERONIMO T10 TRK-RU-P',
+      'J084': 'HB MINAS SHOP. BGR-SH-P',
+      'J085': 'HB CAMPO GRANDE MS TRK-RU-P',
+      'J086': 'SAO JOSE DO RIO PRETO CTN-RU-P',
+      'J087': 'JERONIMO DEL REY BGR-SH-P',
+      'J088': 'ARACATUBA CTN-RU-P',
+      'J089': 'HB CUIABA CPA TRK-RU-P',
+      'J090': 'HB MARILIA TRK-RU-P',
+      'J092': 'PITANGUEIRAS DF CTN-RU-P',
+      'J093': 'HB FOZ DO IGUACU TRK-RU-P',
+      'J094': 'JERONIMO PUC POA TRK-RU-P',
+      'J096': 'HB ESPANHA BGR-RU-P',
+      'S003': 'HB PENHA PCA-SH-P',
+      'V002': 'JERONIMO MUELLER PCA-SH-P'
+    };
+
+    const ROLE_META = {
+      coordenador:    { label: 'Coordenador',    cash: true,  batches: true,  whatsapp: false, kpis: false, editKpis: false, multiStore: false },
+      gerente:        { label: 'Gerente',        cash: true,  batches: true,  whatsapp: false, kpis: true,  editKpis: true,  multiStore: false },
+      gestor:         { label: 'Gestor',         cash: true,  batches: true,  whatsapp: true,  kpis: true,  editKpis: true,  multiStore: false },
+      go:             { label: 'G.O.',           cash: false, batches: false, whatsapp: true,  kpis: true,  editKpis: false, multiStore: true  },
+      administrativo: { label: 'Administrativo', cash: true,  batches: true,  whatsapp: true,  kpis: true,  editKpis: true,  multiStore: true  }
+    };
+
+    const ROLE_DEFAULT_PINS = {
+      coordenador:    'co123',
+      gerente:        'gl123',
+      gestor:         'gt123',
+      go:             'g.o123',
+      administrativo: 'Adm123'
+    };
+
+    const KPI_SCHEMA = [
+      { id: 'qualidade', title: '1. Qualidade (50% + 9% acelerador)', max: 59, items: [
+        { key: 'checklist_veritas', label: 'Check List Veritas', meta: '5% + 1%' },
+        { key: 'kds_tempo_medio', label: 'KDS: Tempo médio', meta: '5% + 1%' },
+        { key: 'kds_tempo_maximo', label: 'KDS: Tempo máximo', meta: '5% + 1%' },
+        { key: 'kds_tempo_limite', label: 'KDS: Tempo limite', meta: '5% + 2%' },
+        { key: 'checklist_qualidade', label: 'Check List Qualidade', meta: '5% + 1%' },
+        { key: 'reclamacoes_detratores', label: 'Reclamações + Detratores', meta: '17% + 1%' },
+        { key: 'nps', label: 'NPS', meta: '3% + 1%' },
+        { key: 'checklist_monitoramento', label: 'Check List Monitoramento', meta: '5% + 1%' }
+      ]},
+      { id: 'rh', title: '2. Recursos Humanos (35% + 6% acelerador)', max: 41, items: [
+        { key: 'absenteismo', label: 'Absenteísmo', meta: '5% + 1%' },
+        { key: 'turnover', label: 'Turnover', meta: '5% + 1%' },
+        { key: 'inconsistencia_ponto', label: 'Inconsistência de ponto', meta: '5%' },
+        { key: 'nps_pulse', label: 'NPS - Pesquisa Pulse', meta: '5% + 1%' },
+        { key: 'nota_moradias', label: 'Nota de Moradias', meta: '5% + 1%' },
+        { key: 'reducao_hora_extra', label: 'Redução de Hora Extra', meta: '5% + 2%' },
+        { key: 'gestao_epi', label: 'Gestão de EPI', meta: '5%' }
+      ]},
+      { id: 'estoque', title: '3. Gestão de Estoque (15% + 10% acelerador)', max: 25, items: [
+        { key: 'cpv', label: 'CPV', meta: '7,5% + 1,5%' },
+        { key: 'consumo_secos', label: 'Consumo de Secos', meta: '7,5% + 1,5%' },
+        { key: 'bonus_estoque_ouro', label: 'Bônus Estoque de Ouro', meta: '7%' }
+      ]},
+      { id: 'delivery', title: '4. Delivery Multiplicador (100% + 15% | 0–115%)', max: 115, items: [
+        { key: 'tempo_produto_embalado', label: 'Tempo do produto embalado', meta: '20% + 6%' },
+        { key: 'tempo_em_rota', label: 'Tempo em rota', meta: '20% + 6%' },
+        { key: 'cancelamento_pedidos', label: 'Cancelamento de pedidos', meta: '25% + 3%' },
+        { key: 'fechamento_plataforma', label: 'Fechamento de plataforma', meta: '25%' },
+        { key: 'nota_ifood', label: 'Nota iFood', meta: '10%' }
+      ]}
+    ];
+
+    let state = defaultState();
+    let activeFilter = 'ALL';
+    let _lastBatchAction = null;
+
+    function defaultState() {
+      return {
+        schemaVersion: 19,
+        sessionEntered: false,
+        storeCode: '0223',
+        storeName: 'Cambuí',
+        stores: { ...OFFICIAL_STORES },
+        actor: '',
+        role: 'gerente',
+        activeTab: 'home',
+        batches: [],
+        cashClose: {},
+        kpis: {},
+        kpiLocks: {},
+        movements: [],
+        auditLog: [],
+        activeSessions: {},
+        auth: { initializedDefaults: false, customHashes: {}, personalHashes: {}, failedAttempts: 0, lockUntil: 0 }
+      };
+    }
+
+    function todayLocalIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function currentMonthPrefix() { return todayLocalIso().slice(0, 7); }
+    function money(v) { return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+    function roleCfg() { return ROLE_META[state.role] || ROLE_META.coordenador; }
+    function actorLabel() { return `${state.actor || 'Operador'} (${roleCfg().label})`; }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try { state = { ...defaultState(), ...JSON.parse(raw) }; } catch {}
+        return;
+      }
+      const v18 = localStorage.getItem(V18_STORAGE_KEY);
+      if (v18) {
+        try {
+          const parsed = JSON.parse(v18);
+          state = { ...defaultState(), ...parsed, schemaVersion: 19, sessionEntered: false };
+          pushAudit('BACKUP', 'Dados migrados automaticamente da v18 para v19');
+          saveState();
+        } catch {}
+      }
+    }
+
+    function pushAudit(type, detail, extra = '') {
+      state.auditLog.unshift({
+        ts: new Date().toISOString(),
+        type,
+        actor: actorLabel(),
+        store: state.storeCode,
+        detail,
+        extra
+      });
+      if (state.auditLog.length > 200) state.auditLog.length = 200;
+      sbPushAudit(type, detail, extra);
+    }
+
+    function toast(msg, ms = 2600) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.add('hidden'), ms);
+    }
+
+    function showUndoToast(msg) {
+      const el = document.getElementById('toast');
+      el.innerHTML = `${msg} <button class="btn-sm" style="background:#fff;color:#0b0f14;border:none;font-weight:700;cursor:pointer;" onclick="undoLastBatch()">Desfazer</button>`;
+      el.classList.remove('hidden');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => {
+        el.classList.add('hidden');
+        _lastBatchAction = null;
+      }, 5000);
+    }
+
+    // AUTH
+    function normalizePinForRole(role, pin) {
+      const clean = String(pin || '').trim();
+      if (role === 'administrativo') return clean;
+      if (role === 'go') {
+        const lower = clean.toLowerCase();
+        return lower === 'go123' ? 'g.o123' : lower;
+      }
+      return clean.toLowerCase();
+    }
+
+    async function hashPin(pin, role = '') {
+      const normalized = role ? normalizePinForRole(role, pin) : String(pin || '').trim();
+      const data = new TextEncoder().encode(`${AUTH_SALT}:${normalized}`);
+      if (window.crypto && window.crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h = 2166136261;
+      for (let i = 0; i < data.length; i++) { h ^= data[i]; h = Math.imul(h, 16777619); }
+      return (h >>> 0).toString(16);
+    }
+
+    const DEVICE_ID_KEY = 'madero_device_id_v1';
+    function getDeviceId() {
+      let id = localStorage.getItem(DEVICE_ID_KEY);
+      if (!id) {
+        id = 'dev_' + (window.crypto?.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8)));
+        localStorage.setItem(DEVICE_ID_KEY, id);
+      }
+      return id;
+    }
+
+    function getAuthState() {
+      state.auth = state.auth || { initializedDefaults: false, customHashes: {}, personalHashes: {}, failedAttempts: 0, lockUntil: 0 };
+      state.auth.personalHashes = state.auth.personalHashes || {};
+      return state.auth;
+    }
+
+    function personalPinKey(role, actor = '') {
+      const cleanActor = String(actor || state.actor || '').trim().toLowerCase();
+      return `${getDeviceId()}:${role}:${cleanActor || 'default'}`;
+    }
+
+    function hasPersonalPin(role, actor = '') {
+      const auth = getAuthState();
+      const key = personalPinKey(role, actor);
+      if (auth.personalHashes[key]) return true;
+      const legacyKey = `${getDeviceId()}:${role}`;
+      return Boolean(auth.personalHashes[legacyKey]);
+    }
+
+    function getPersonalPinHash(role, actor = '') {
+      const auth = getAuthState();
+      const key = personalPinKey(role, actor);
+      if (auth.personalHashes[key]) return auth.personalHashes[key];
+      const legacyKey = `${getDeviceId()}:${role}`;
+      return auth.personalHashes[legacyKey] || '';
+    }
+
+    function userPinRemoteKey(storeCode, role, actor) {
+      return `${String(storeCode || '').trim().toUpperCase()}:${role}:${String(actor || '').trim().toLowerCase()}`;
+    }
+
+    async function sbPushUserPin(storeCode, role, actor, pinHash) {
+      const payload = {
+        id: userPinRemoteKey(storeCode, role, actor),
+        store_code: String(storeCode || '').trim().toUpperCase(),
+        role,
+        actor: String(actor || '').trim(),
+        pin_hash: pinHash,
+        updated_at: new Date().toISOString()
+      };
+      const ok = sb ? await executeSbOp({ type: 'user_pin_upsert', payload }) : false;
+      if (!ok) enqueueSbOp({ type: 'user_pin_upsert', payload });
+    }
+
+    async function sbFetchUserPinHash(storeCode, role, actor) {
+      if (!sb || !navigator.onLine) return '';
+      try {
+        const id = userPinRemoteKey(storeCode, role, actor);
+        const { data, error } = await sb.from('user_pins').select('pin_hash').eq('id', id).maybeSingle();
+        if (error) return '';
+        return data?.pin_hash || '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    async function ensureDefaultPinHashes() {
+      const auth = getAuthState();
+      if (auth.initializedDefaults) return;
+      for (const [role, pin] of Object.entries(ROLE_DEFAULT_PINS)) {
+        if (!auth.customHashes[role]) auth.customHashes[role] = await hashPin(pin, role);
+      }
+      auth.initializedDefaults = true;
+      saveState();
+    }
+
+    async function verifyRolePin(role, pin, actor = '', storeCode = '') {
+      await ensureDefaultPinHashes();
+      const auth = getAuthState();
+      const now = Date.now();
+      if (auth.lockUntil && now < auth.lockUntil) {
+        return { ok: false, reason: `Muitas tentativas. Aguarde ${Math.ceil((auth.lockUntil - now) / 1000)}s.` };
+      }
+      const clean = String(pin || '').trim();
+      if (!clean) return { ok: false, reason: 'Informe a chave de acesso.' };
+
+      const actual = await hashPin(clean, role);
+      let personalHash = getPersonalPinHash(role, actor);
+      if (!personalHash && storeCode && actor) {
+        const remoteHash = await sbFetchUserPinHash(storeCode, role, actor);
+        if (remoteHash) {
+          personalHash = remoteHash;
+          auth.personalHashes[personalPinKey(role, actor)] = remoteHash;
+          saveState();
+        }
+      }
+      const matchesPersonal = Boolean(personalHash && actual === personalHash);
+      const matchesRolePin = actual === auth.customHashes[role];
+
+      if (!matchesPersonal && !matchesRolePin) {
+        auth.failedAttempts = (auth.failedAttempts || 0) + 1;
+        if (auth.failedAttempts >= 5) {
+          auth.lockUntil = now + 30000;
+          auth.failedAttempts = 0;
+          pushAudit('SEGURANÇA', `Bloqueio temporário no cargo ${role}`);
+        } else {
+          pushAudit('SEGURANÇA', `Falha de chave (${role}) ${auth.failedAttempts}/5`);
+        }
+        saveState();
+        return { ok: false, reason: 'Chave de acesso inválida.' };
+      }
+
+      auth.failedAttempts = 0;
+      auth.lockUntil = 0;
+      saveState();
+      return {
+        ok: true,
+        usedPersonal: matchesPersonal,
+        needsEnrollment: !personalHash && matchesRolePin
+      };
+    }
+
+    // GATE
+    function lookupStore(code) {
+      const c = String(code || '').trim().toUpperCase();
+      if (OFFICIAL_STORES[c]) return { code: c, name: OFFICIAL_STORES[c] };
+      if (state.stores && state.stores[c]) return { code: c, name: state.stores[c] };
+      return null;
+    }
+
+    function onGateCodeInput() {
+      const raw = document.getElementById('gate-code').value.trim();
+      const nameInp = document.getElementById('gate-name');
+      const lockIcon = document.getElementById('gate-lock-icon');
+      const status = document.getElementById('gate-code-status');
+      const hit = lookupStore(raw);
+      if (hit) {
+        nameInp.value = hit.name;
+        nameInp.readOnly = true;
+        nameInp.classList.add('input-locked');
+        lockIcon.classList.remove('hidden');
+        status.innerHTML = `<span style="color:#86efac;">● Unidade oficial encontrada (${hit.code}) — nome travado</span>`;
+      } else if (raw) {
+        nameInp.readOnly = false;
+        nameInp.classList.remove('input-locked');
+        lockIcon.classList.add('hidden');
+        status.innerHTML = `<span style="color:#fde047;">● Código novo — informe o nome da unidade</span>`;
+      } else {
+        nameInp.value = '';
+        nameInp.readOnly = false;
+        nameInp.classList.remove('input-locked');
+        lockIcon.classList.add('hidden');
+        status.textContent = '';
+      }
+    }
+
+    function renderGatePerms() {
+      const role = document.getElementById('gate-role').value;
+      const cfg = ROLE_META[role];
+      document.getElementById('gate-perms-title').textContent = `Acessos de ${cfg.label}`;
+      const items = [
+        ['Fechamento de caixa', cfg.cash],
+        ['Recebimento / Lotes', cfg.batches],
+        ['WhatsApp Relatórios', cfg.whatsapp],
+        ['Aba KPIs', cfg.kpis],
+        ['Editar KPIs', cfg.editKpis]
+      ];
+      document.getElementById('gate-perms-grid').innerHTML = items.map(([lbl, ok]) =>
+        `<span class="perm-item ${ok ? 'perm-ok' : 'perm-no'}">${ok ? '✓' : '✕'} ${lbl}</span>`
+      ).join('');
+    }
+
+    async function enterSystem() {
+      const rawCode = document.getElementById('gate-code').value.trim().toUpperCase();
+      if (!rawCode) return toast('Informe o código da filial.');
+      const hit = lookupStore(rawCode);
+      const code = hit ? hit.code : rawCode;
+      const name = hit ? hit.name : (document.getElementById('gate-name').value.trim() || `Unidade ${code}`);
+      const actor = document.getElementById('gate-actor').value.trim();
+      const actorHint = document.getElementById('gate-actor-hint');
+      if (!actor) {
+        actorHint.classList.remove('hidden');
+        return toast('Informe seu nome para a auditoria.');
+      }
+      actorHint.classList.add('hidden');
+
+      const role = document.getElementById('gate-role').value;
+      const pin = document.getElementById('gate-pin').value;
+      const check = await verifyRolePin(role, pin, actor, code);
+      if (!check.ok) return toast(check.reason);
+
+      state.stores[code] = name;
+      state.storeCode = code;
+      state.storeName = name;
+      state.actor = actor;
+      state.role = role;
+      state.sessionEntered = true;
+      document.getElementById('gate-pin').value = '';
+      recordActiveSession(code, name, actor, role);
+      startSupabaseHeartbeat();
+      warmupOcrWorker();
+      pushAudit('ACESSO', `Início de turno em ${code} - ${name}`);
+      saveState();
+      syncGate();
+      applyRbac();
+      updateNetBadge();
+      showTab('home');
+      renderAll();
+      if (check.needsEnrollment) {
+        openEnrollPersonalPinModal();
+        toast(`Bem-vindo, ${actor}! Cadastre a senha própria deste celular.`);
+      } else {
+        toast(`Bem-vindo, ${actor}!`);
+      }
+    }
+
+    function logoutShift() {
+      state.sessionEntered = false;
+      saveState();
+      syncGate();
+    }
+
+    function syncGate() {
+      document.getElementById('entry-gate').classList.toggle('hidden', state.sessionEntered);
+      document.getElementById('gate-code').value = state.storeCode || '0223';
+      document.getElementById('gate-actor').value = state.actor || '';
+      document.getElementById('gate-role').value = state.role || 'gerente';
+      onGateCodeInput();
+      renderGatePerms();
+    }
+
+    function applyRbac() {
+      const cfg = roleCfg();
+      const canManagePins = ['gestor', 'administrativo'].includes(state.role);
+      const isAdmin = state.role === 'administrativo';
+      document.getElementById('backup-box').classList.toggle('hidden', !cfg.multiStore);
+      const msBar = document.getElementById('multi-store-bar');
+      if (msBar) {
+        msBar.classList.toggle('hidden', !(state.sessionEntered && cfg.multiStore));
+        if (state.sessionEntered && cfg.multiStore) populateMultiStoreSelect();
+      }
+      document.getElementById('security-box').classList.toggle('hidden', !state.sessionEntered);
+      document.getElementById('btn-reset-role-pin').classList.toggle('hidden', !canManagePins);
+      document.getElementById('btn-restore-defaults').classList.toggle('hidden', !isAdmin);
+      document.getElementById('btn-lock-kpi').classList.toggle('hidden', !canManagePins);
+      document.getElementById('nav-kpis').classList.toggle('hidden', !cfg.kpis);
+      document.getElementById('nav-receive').classList.toggle('hidden', !cfg.batches);
+      document.getElementById('nav-cash').classList.toggle('hidden', !cfg.cash);
+      document.getElementById('nav-admin').classList.toggle('hidden', !isAdmin);
+      document.getElementById('cash-value-input').disabled = !cfg.cash;
+      document.getElementById('btn-save-cash').disabled = !cfg.cash;
+    }
+
+    function showTab(tab) {
+      ['home', 'receive', 'cash', 'reports', 'kpis', 'admin'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
+      });
+      state.activeTab = tab;
+      if (tab === 'receive') warmupOcrWorker();
+      if (tab === 'cash') renderCash();
+      if (tab === 'kpis') renderKpis();
+      if (tab === 'reports') { renderLosses(); renderAuditLog(); }
+      if (tab === 'admin') { renderAdminPanel(); sbFetchAdminSessions(); }
+    }
+
+    // CASH
+    function saveDailyCash() {
+      if (!roleCfg().cash) return toast('Seu cargo não pode fechar caixa.');
+      const val = Number(document.getElementById('cash-value-input').value);
+      if (!Number.isFinite(val) || val <= 0) return toast('Informe um valor válido.');
+      const key = `${state.storeCode}:${todayLocalIso()}`;
+      const prev = state.cashClose[key]?.value || 0;
+      state.cashClose[key] = { value: val, updatedAt: new Date().toISOString(), actor: actorLabel() };
+      sbPushCash(state.storeCode, todayLocalIso(), val, actorLabel());
+      pushAudit('CAIXA', prev > 0 ? `Ajuste de caixa (${money(prev)} → ${money(val)})` : `Fechamento lançado: ${money(val)}`);
+      saveState();
+      renderCash();
+      toast('Caixa salvo!');
+    }
+
+    function renderCash() {
+      const today = todayLocalIso();
+      document.getElementById('cash-date-label').textContent = today.split('-').reverse().join('/');
+      const rec = state.cashClose[`${state.storeCode}:${today}`] || { value: 0 };
+      const inp = document.getElementById('cash-value-input');
+      const badge = document.getElementById('cash-status-badge');
+      const btn = document.getElementById('btn-save-cash');
+      if (rec.value > 0) {
+        inp.value = rec.value;
+        badge.textContent = 'Lançado';
+        badge.className = 'badge b-green';
+        btn.style.boxShadow = '';
+      } else {
+        inp.value = '';
+        badge.textContent = 'Pendente • lançar hoje';
+        badge.className = 'badge b-yellow';
+        if (!btn.disabled) btn.style.boxShadow = '0 0 0 2px rgba(234,179,8,.55)';
+      }
+      renderCashHistory();
+    }
+
+    function renderCashHistory() {
+      const mInp = document.getElementById('cash-month-filter');
+      const listEl = document.getElementById('cash-history-list');
+      if (!mInp || !listEl) return;
+      const curMonth = currentMonthPrefix();
+      if (!mInp.value) mInp.value = curMonth;
+      const selectedMonth = mInp.value;
+      const today = todayLocalIso();
+
+      const prefix = `${state.storeCode}:`;
+      const entries = Object.entries(state.cashClose || {})
+        .filter(([key, rec]) => {
+          if (!key.startsWith(prefix)) return false;
+          const dateStr = key.slice(prefix.length);
+          return dateStr.startsWith(selectedMonth) && Number(rec?.value) > 0;
+        })
+        .map(([key, rec]) => ({
+          date: key.slice(prefix.length),
+          value: Number(rec?.value) || 0,
+          actor: rec?.actor || '—',
+          updatedAt: rec?.updatedAt || ''
+        }))
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const total = entries.reduce((acc, item) => acc + item.value, 0);
+      const totalEl = document.getElementById('cash-month-total');
+      const countEl = document.getElementById('cash-month-count');
+      if (totalEl) totalEl.textContent = money(total);
+      if (countEl) countEl.textContent = String(entries.length);
+
+      if (!entries.length) {
+        listEl.innerHTML = `<div class="sub" style="text-align:center;padding:8px 0;">Nenhum fechamento registrado em ${selectedMonth}.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = entries.map(item => {
+        const isToday = item.date === today;
+        const formattedDate = item.date.split('-').reverse().join('/');
+        return `
+          <div class="audit-item">
+            <div class="row">
+              <div>
+                <strong>${formattedDate}</strong>
+                ${isToday ? '<span class="badge b-green" style="margin-left:6px;">Hoje</span>' : ''}
+              </div>
+              <strong style="color:var(--green-light);">${money(item.value)}</strong>
+            </div>
+            <div class="sub">${item.actor}${item.updatedAt ? ' • ' + new Date(item.updatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // BATCHES / FEFO
+    function daysUntil(dateStr) {
+      const now = new Date(); now.setHours(0,0,0,0);
+      const target = new Date(`${dateStr}T00:00:00`);
+      return Math.round((target - now) / 86400000);
+    }
+
+    function addBatch() {
+      if (!roleCfg().batches) return toast('Sem permissão para cadastrar lotes.');
+      const prod = document.getElementById('rec-prod').value.trim();
+      const lot = (document.getElementById('rec-lot')?.value || '').trim();
+      const sector = document.getElementById('rec-sector').value;
+      const exp = document.getElementById('rec-exp').value;
+      const qty = Number(document.getElementById('rec-qty').value);
+      const unit = document.getElementById('rec-unit').value;
+      const price = Number(document.getElementById('rec-price').value) || 0;
+      if (!prod || !exp || qty <= 0) return toast('Preencha produto, validade e quantidade.');
+
+      const _newBatch = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+        store: state.storeCode, prod, lot, sector, exp, qty, unit, price,
+        createdAt: new Date().toISOString()
+      };
+      state.batches.push(_newBatch);
+      sbPushBatch(_newBatch);
+      pushAudit('LOTE', `Recebido: ${prod}${lot ? ' • Lote ' + lot : ''} (${qty} ${unit}) • ${sector}`);
+      saveState();
+      document.getElementById('rec-prod').value = '';
+      if (document.getElementById('rec-lot')) document.getElementById('rec-lot').value = '';
+      document.getElementById('rec-qty').value = '';
+      document.getElementById('rec-price').value = '';
+      toast('Lote registrado!');
+      showTab('home');
+      renderAll();
+    }
+
+    function actBatch(id, mode) {
+      const idx = state.batches.findIndex(b => b.id === id);
+      if (idx < 0) return;
+      const b = state.batches[idx];
+
+      if (mode === 'discard') {
+        if (!confirm(`Confirmar DESCARTE de "${b.prod}" (${b.qty} ${b.unit})?`)) return;
+        const lossVal = b.qty * (b.price || 0);
+        const mov = { type: 'DESCARTE', store: b.store, ts: new Date().toISOString(), value: lossVal, prod: b.prod, qty: b.qty, unit: b.unit };
+        state.movements.push(mov);
+        pushAudit('DESCARTE', `${b.prod} (${b.qty} ${b.unit})`, money(lossVal));
+        _lastBatchAction = { batch: b, idx, mov };
+      } else {
+        pushAudit('CONSUMO', `Baixa: ${b.prod} (${b.qty} ${b.unit})`);
+        _lastBatchAction = { batch: b, idx, mov: null };
+      }
+      state.batches.splice(idx, 1);
+      sbDeleteBatch(id);
+      saveState();
+      renderAll();
+      showUndoToast(mode === 'discard' ? `Descartado: ${b.prod}` : `Baixa: ${b.prod}`);
+    }
+
+    function undoLastBatch() {
+      if (!_lastBatchAction) return;
+      const { batch, idx, mov } = _lastBatchAction;
+      state.batches.splice(idx, 0, batch);
+      sbPushBatch(batch);
+      if (mov) {
+        const mIdx = state.movements.indexOf(mov);
+        if (mIdx >= 0) state.movements.splice(mIdx, 1);
+      }
+      pushAudit('DESFAZER', `Restaurado: ${batch.prod}`);
+      _lastBatchAction = null;
+      saveState();
+      renderAll();
+      toast('Ação desfeita!');
+    }
+
+    function setFilter(f) { activeFilter = f; renderBatches(); }
+
+    function renderBatches() {
+      const mine = state.batches.filter(b => b.store === state.storeCode).sort((a,b) => a.exp.localeCompare(b.exp));
+      const expired = mine.filter(b => daysUntil(b.exp) < 0);
+      const today = mine.filter(b => daysUntil(b.exp) === 0);
+
+      document.getElementById('stat-total').textContent = mine.length;
+      document.getElementById('stat-expired').textContent = expired.length;
+      document.getElementById('stat-today').textContent = today.length;
+
+      const pills = [
+        ['ALL', `Todos (${mine.length})`],
+        ['EXPIRED', `Vencidos (${expired.length})`],
+        ['TODAY', `Hoje (${today.length})`],
+        ['Câmara Fria', `Câmara Fria (${mine.filter(b=>b.sector==='Câmara Fria').length})`],
+        ['Empório', `Empório (${mine.filter(b=>b.sector==='Empório').length})`],
+        ['Secos', `Secos (${mine.filter(b=>b.sector==='Secos').length})`]
+      ];
+      document.getElementById('fefo-pills').innerHTML = pills.map(([k, lbl]) =>
+        `<button class="pill ${activeFilter===k?'active':''}" onclick="setFilter('${k}')">${lbl}</button>`
+      ).join('');
+
+      const list = mine.filter(b => {
+        const d = daysUntil(b.exp);
+        if (activeFilter === 'EXPIRED') return d < 0;
+        if (activeFilter === 'TODAY') return d === 0;
+        if (['Câmara Fria','Empório','Secos'].includes(activeFilter)) return b.sector === activeFilter;
+        return true;
+      });
+
+      const el = document.getElementById('batches-list');
+      if (!list.length) {
+        el.innerHTML = `<div class="card sub" style="text-align:center;">Nenhum lote neste filtro.</div>`;
+        return;
+      }
+
+      const canAct = roleCfg().batches;
+      el.innerHTML = list.map(b => {
+        const d = daysUntil(b.exp);
+        const cls = d < 0 ? 'urgent' : (d <= 2 ? 'warn' : '');
+        const bCls = d < 0 ? 'b-red' : (d <= 2 ? 'b-yellow' : 'b-green');
+        const dTxt = d < 0 ? `Vencido há ${Math.abs(d)}d` : (d === 0 ? 'Vence hoje' : `Vence em ${d}d`);
+        return `
+          <div class="batch-card ${cls}">
+            <div class="row">
+              <div>
+                <strong>${b.prod}</strong>
+                <div class="sub">${b.lot ? 'Lote: ' + b.lot + ' • ' : ''}${b.sector} • ${b.qty} ${b.unit} • Val: ${b.exp.split('-').reverse().join('/')}</div>
+              </div>
+              <span class="badge ${bCls}">${dTxt}</span>
+            </div>
+            ${canAct ? `
+            <div class="row" style="margin-top:10px;">
+              <button class="btn btn-sm" style="flex:1;" onclick="actBatch('${b.id}','use')">Usar</button>
+              <button class="btn btn-danger btn-sm" style="flex:1;" onclick="actBatch('${b.id}','discard')">Descartar</button>
+            </div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // KPIs
+    function parsePercentOrNull(raw) {
+      const s = String(raw ?? '').trim().replace('%', '').replace(',', '.');
+      if (s === '' || s === '—' || s === '-') return null;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function computeKpisStrict(pillars = {}) {
+      const sumFilled = (pid) => {
+        let sum = 0, filled = 0;
+        Object.values(pillars[pid] || {}).forEach(row => {
+          const val = parsePercentOrNull(row?.ating);
+          if (val !== null) { sum += val; filled++; }
+        });
+        return { sum, filled };
+      };
+      const q = sumFilled('qualidade'), rh = sumFilled('rh'), est = sumFilled('estoque'), del = sumFilled('delivery');
+      const base = q.sum + rh.sum + est.sum;
+      const multPct = del.filled > 0 ? Math.min(115, Math.max(0, del.sum)) : 100;
+      const mult = multPct / 100;
+      return { base, multPct, mult, final: Number((base * mult).toFixed(1)) };
+    }
+
+    function isKpiMonthLocked(month) {
+      return Boolean(state.kpiLocks?.[`${state.storeCode}:${month}`]?.locked);
+    }
+
+    function toggleAccordion(id) {
+      document.getElementById(`acc-${id}`)?.classList.toggle('hidden');
+    }
+
+    function renderKpis() {
+      const mInp = document.getElementById('kpi-month-input');
+      if (!mInp.value) mInp.value = currentMonthPrefix();
+      const month = mInp.value;
+      const rec = state.kpis[`${state.storeCode}:${month}`] || { pillars: {} };
+      const locked = isKpiMonthLocked(month);
+      const canEdit = roleCfg().editKpis && !locked;
+
+      document.getElementById('hdr-lock-badge').classList.toggle('hidden', !locked);
+      document.getElementById('kpi-lock-status').textContent = locked ? '🔒 Fechado' : 'Aberto';
+      document.getElementById('btn-lock-kpi').textContent = locked ? 'Reabrir mês' : 'Fechar mês';
+      document.getElementById('btn-save-kpis').disabled = !canEdit;
+
+      document.getElementById('kpi-pillars-container').innerHTML = KPI_SCHEMA.map((p, idx) => `
+        <div class="accordion">
+          <button class="acc-head" onclick="toggleAccordion('${p.id}')">
+            <span>${p.title}</span>
+            <span class="sub">Máx ${p.max}% ▾</span>
+          </button>
+          <div class="acc-body ${idx > 0 ? 'hidden' : ''}" id="acc-${p.id}">
+            ${p.items.map(it => {
+              const v = rec.pillars?.[p.id]?.[it.key] || { meta: it.meta, res: '', ating: '' };
+              return `
+                <div style="margin-top:10px;">
+                  <div class="row sub" style="margin-bottom:4px;"><strong>${it.label}</strong><span>Meta: ${it.meta}</span></div>
+                  <div class="row">
+                    <input id="k-${p.id}-${it.key}-res" placeholder="Real" value="${v.res}" ${canEdit?'':'disabled'} />
+                    <input id="k-${p.id}-${it.key}-ating" placeholder="Ating. (%)" value="${v.ating}" oninput="previewKpisLive()" ${canEdit?'':'disabled'} />
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+      previewKpisLive();
+    }
+
+    function previewKpisLive() {
+      const pillars = {};
+      KPI_SCHEMA.forEach(p => {
+        pillars[p.id] = {};
+        p.items.forEach(it => {
+          const el = document.getElementById(`k-${p.id}-${it.key}-ating`);
+          pillars[p.id][it.key] = { ating: el ? el.value.trim() : '' };
+        });
+      });
+      const calc = computeKpisStrict(pillars);
+      document.getElementById('kpi-base-total').textContent = `${calc.base.toFixed(1)}%`;
+      document.getElementById('kpi-mult-delivery').textContent = `${calc.mult.toFixed(2)}x`;
+      document.getElementById('kpi-final-score').textContent = `${calc.final}%`;
+      document.getElementById('kpi-progress-bar').style.width = `${Math.min(100, Math.max(0, calc.final))}%`;
+    }
+
+    function saveKpisWithHistory() {
+      const month = document.getElementById('kpi-month-input').value || currentMonthPrefix();
+      if (!roleCfg().editKpis || isKpiMonthLocked(month)) return toast('Edição bloqueada.');
+      const key = `${state.storeCode}:${month}`;
+      const prev = state.kpis[key];
+      const pillars = {};
+      KPI_SCHEMA.forEach(p => {
+        pillars[p.id] = {};
+        p.items.forEach(it => {
+          pillars[p.id][it.key] = {
+            meta: it.meta,
+            res: document.getElementById(`k-${p.id}-${it.key}-res`).value.trim(),
+            ating: document.getElementById(`k-${p.id}-${it.key}-ating`).value.trim()
+          };
+        });
+      });
+      const history = Array.isArray(prev?.history) ? prev.history.slice(0, 9) : [];
+      if (prev?.pillars) history.unshift({ savedAt: prev.updatedAt, actor: prev.actor, pillars: prev.pillars });
+      state.kpis[key] = { pillars, history, updatedAt: new Date().toISOString(), actor: actorLabel() };
+      sbPushKpi(state.storeCode, month, pillars, isKpiMonthLocked(month));
+      pushAudit('KPI', `Competência ${month} salva (rev. ${history.length + 1})`);
+      saveState();
+      renderKpis();
+      toast('KPIs salvos!');
+    }
+
+    function toggleKpiMonthLock() {
+      if (!['gestor', 'administrativo'].includes(state.role)) return toast('Acesso restrito.');
+      const month = document.getElementById('kpi-month-input').value || currentMonthPrefix();
+      const key = `${state.storeCode}:${month}`;
+      state.kpiLocks = state.kpiLocks || {};
+      if (!isKpiMonthLocked(month)) {
+        state.kpiLocks[key] = { locked: true, lockedAt: new Date().toISOString(), by: actorLabel() };
+        sbPushKpi(state.storeCode, month, state.kpis[key]?.pillars || {}, true);
+        pushAudit('KPI', `Competência ${month} fechada`);
+        toast(`Competência ${month} fechada.`);
+      } else {
+        const reason = (prompt(`Motivo para reabrir ${month}:`) || '').trim();
+        if (!reason) return toast('Motivo obrigatório.');
+        state.kpiLocks[key] = { locked: false, reopenedAt: new Date().toISOString(), by: actorLabel(), reason };
+        sbPushKpi(state.storeCode, month, state.kpis[key]?.pillars || {}, false);
+        pushAudit('KPI', `Competência ${month} reaberta`, reason);
+        toast(`Competência ${month} reaberta.`);
+      }
+      saveState();
+      renderKpis();
+    }
+
+    // REPORTS / BACKUP / SECURITY
+    function renderLosses() {
+      const m = currentMonthPrefix();
+      const total = state.movements
+        .filter(x => x.type === 'DESCARTE' && x.store === state.storeCode && String(x.ts).startsWith(m))
+        .reduce((acc, x) => acc + (Number(x.value) || 0), 0);
+      document.getElementById('rep-total-loss').textContent = money(total);
+    }
+
+    function renderAuditLog() {
+      const f = document.getElementById('audit-filter').value;
+      const items = state.auditLog.filter(a => f === 'ALL' || a.type === f).slice(0, 40);
+      document.getElementById('audit-list').innerHTML = items.length ? items.map(a => `
+        <div class="audit-item">
+          <div class="row">
+            <strong>[${a.type}] ${a.detail}</strong>
+            <span class="sub">${new Date(a.ts).toLocaleDateString('pt-BR')}</span>
+          </div>
+          <div class="sub">${a.actor} ${a.extra ? '• ' + a.extra : ''}</div>
+        </div>
+      `).join('') : '<div class="sub">Sem registros.</div>';
+    }
+
+    function exportOperationalBackupJson() {
+      const { auth, ...operationalState } = state;
+      const payload = { ...operationalState, schemaVersion: 19, exportedAt: new Date().toISOString(), authExcluded: true };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `madero_v19_operacional_${state.storeCode}_${todayLocalIso()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('Backup exportado (sem senhas).');
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          if (!parsed || ![18,19].includes(parsed.schemaVersion) || !Array.isArray(parsed.batches)) {
+            return toast('Backup inválido ou incompatível.');
+          }
+          localStorage.setItem(`${STORAGE_KEY}_pre_restore`, JSON.stringify(state));
+          const keepAuth = state.auth;
+          state = { ...defaultState(), ...parsed, schemaVersion: 19, auth: keepAuth, sessionEntered: true };
+          pushAudit('BACKUP', 'Base restaurada via JSON');
+          saveState();
+          applyRbac();
+          renderAll();
+          toast('Backup restaurado!');
+        } catch { toast('JSON inválido.'); }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function exportLossesCsv() {
+      const rows = [['Tipo','Loja','Produto','Lote','Qtd','Unidade','Validade/Data','Valor']];
+      state.batches.filter(b => b.store === state.storeCode).forEach(b => {
+        rows.push(['LOTE_ATIVO', b.store, b.prod, b.lot || '', b.qty, b.unit, b.exp, (b.qty * (b.price || 0)).toFixed(2)]);
+      });
+      state.movements.filter(m => m.store === state.storeCode).forEach(m => {
+        rows.push([m.type, m.store, m.prod, m.lot || '', m.qty || '', m.unit || '', m.ts.slice(0,10), (m.value || 0).toFixed(2)]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `madero_v19_relatorio_${state.storeCode}_${todayLocalIso()}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('CSV exportado!');
+    }
+
+    function closeModal() { document.getElementById('modal-backdrop').classList.add('hidden'); }
+
+    function openChangePasswordModal() {
+      document.getElementById('modal-content').innerHTML = `
+        <strong>Trocar minha senha (${roleCfg().label})</strong>
+        <label>Senha atual</label>
+        <input id="cp-current" type="password" placeholder="Senha atual" />
+        <label>Nova senha (mín. 4 caracteres)</label>
+        <input id="cp-new" type="password" placeholder="Nova senha" />
+        <label>Confirmar nova senha</label>
+        <input id="cp-confirm" type="password" placeholder="Repita a nova senha" />
+        <div class="row" style="margin-top:14px;">
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">Cancelar</button>
+          <button class="btn btn-sm" onclick="confirmChangePassword()">Salvar nova senha</button>
+        </div>`;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function openEnrollPersonalPinModal() {
+      document.getElementById('modal-content').innerHTML = `
+        <strong>Criar senha própria deste celular</strong>
+        <div class="sub" style="margin-top:4px;">Primeiro acesso validado com o PIN do cargo. Defina uma senha exclusiva para este aparelho (${state.actor || 'Operador'}).</div>
+        <label>Nova senha pessoal (mín. 4 caracteres)</label>
+        <input id="ep-new" type="password" placeholder="Digite sua senha pessoal" />
+        <label>Confirmar senha pessoal</label>
+        <input id="ep-confirm" type="password" placeholder="Repita a senha pessoal" />
+        <div class="row" style="margin-top:14px;">
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">Agora não</button>
+          <button class="btn btn-sm" onclick="confirmEnrollPersonalPin()">Salvar senha do celular</button>
+        </div>`;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    async function confirmEnrollPersonalPin() {
+      const nw = document.getElementById('ep-new').value.trim();
+      const cf = document.getElementById('ep-confirm').value.trim();
+      if (nw.length < 4) return toast('Mínimo 4 caracteres.');
+      if (nw !== cf) return toast('As senhas não conferem.');
+      const auth = getAuthState();
+      const key = personalPinKey(state.role, state.actor);
+      const newHash = await hashPin(nw, state.role);
+      auth.personalHashes[key] = newHash;
+      sbPushUserPin(state.storeCode, state.role, state.actor, newHash);
+      pushAudit('SEGURANÇA', `Senha própria cadastrada neste celular (${roleCfg().label})`);
+      saveState();
+      closeModal();
+      toast('Senha própria salva neste celular!');
+    }
+
+    async function confirmChangePassword() {
+      const role = state.role;
+      const cur = document.getElementById('cp-current').value.trim();
+      const nw = document.getElementById('cp-new').value.trim();
+      const cf = document.getElementById('cp-confirm').value.trim();
+      if (nw.length < 4) return toast('Mínimo 4 caracteres.');
+      if (nw !== cf) return toast('As senhas não conferem.');
+      const auth = getAuthState();
+      const curHash = await hashPin(cur, role);
+      const personalHash = getPersonalPinHash(role, state.actor);
+      const validCurrent = personalHash ? (curHash === personalHash || curHash === auth.customHashes[role]) : (curHash === auth.customHashes[role]);
+      if (!validCurrent) return toast('Senha atual incorreta.');
+      const key = personalPinKey(role, state.actor);
+      const newHash = await hashPin(nw, role);
+      auth.personalHashes[key] = newHash;
+      sbPushUserPin(state.storeCode, role, state.actor, newHash);
+      pushAudit('SEGURANÇA', `Senha própria atualizada neste celular (${roleCfg().label})`);
+      saveState();
+      closeModal();
+      toast('Senha própria atualizada neste celular!');
+    }
+
+    async function resetRolePin() {
+      if (!['gestor', 'administrativo'].includes(state.role)) return toast('Sem permissão.');
+      const target = (prompt('Cargo (coordenador, gerente, gestor, go, administrativo):') || '').trim().toLowerCase();
+      if (!ROLE_META[target]) return toast('Cargo inválido.');
+      const np = (prompt(`Nova chave para ${ROLE_META[target].label}:`) || '').trim();
+      if (np.length < 4) return toast('Chave muito curta.');
+      getAuthState().customHashes[target] = await hashPin(np, target);
+      pushAudit('SEGURANÇA', `Chave redefinida (${ROLE_META[target].label})`);
+      saveState();
+      toast('Chave atualizada!');
+    }
+
+    async function restoreDefaultPinsAdmin() {
+      if (state.role !== 'administrativo') return toast('Apenas Administrativo.');
+      if (!confirm('Restaurar todas as chaves padrão da v19?')) return;
+      const auth = getAuthState();
+      auth.customHashes = {};
+      auth.initializedDefaults = false;
+      await ensureDefaultPinHashes();
+      pushAudit('SEGURANÇA', 'Chaves padrão restauradas');
+      saveState();
+      toast('Chaves padrão restauradas!');
+    }
+
+    function populateMultiStoreSelect() {
+      const sel = document.getElementById('multi-store-select');
+      if (!sel) return;
+      const merged = { ...OFFICIAL_STORES, ...(state.stores || {}) };
+      const entries = Object.entries(merged).sort((a, b) => a[0].localeCompare(b[0]));
+      sel.innerHTML = entries
+        .map(([code, name]) => `<option value="${code}" ${code === state.storeCode ? 'selected' : ''}>${code} — ${name}</option>`)
+        .join('');
+    }
+
+    function switchStoreFromBar(newCode) {
+      if (!roleCfg().multiStore) return;
+      const code = String(newCode || '').trim().toUpperCase();
+      const hit = lookupStore(code);
+      if (!hit) return;
+      state.storeCode = hit.code;
+      state.storeName = hit.name;
+      state.stores[hit.code] = hit.name;
+      pushAudit('ACESSO', `Alternou para unidade ${hit.code} - ${hit.name}`);
+      saveState();
+      renderAll();
+      if (state.activeTab === 'kpis') renderKpis();
+      toast(`Unidade ativa: ${hit.name} (${hit.code})`);
+    }
+
+    function renderAll() {
+      document.getElementById('hdr-store').textContent = `${state.storeName} (${state.storeCode})`;
+      document.getElementById('hdr-actor').textContent = `${state.actor || '—'} • ${roleCfg().label}`;
+      renderCash();
+      renderBatches();
+      renderLosses();
+      renderAuditLog();
+    }
+
+    // Atualiza a lista de lojas automaticamente a partir de ./stores.json (se existir)
+    const STORES_CACHE_KEY = 'madero_stores_cache_v1';
+    try {
+      const cachedStores = JSON.parse(localStorage.getItem(STORES_CACHE_KEY) || '{}');
+      Object.assign(OFFICIAL_STORES, cachedStores);
+    } catch (_) {}
+
+    fetch('./stores.json', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || typeof data !== 'object') return;
+        const normalized = {};
+        for (const [k, v] of Object.entries(data)) {
+          normalized[String(k).trim().toUpperCase()] = String(v).trim();
+        }
+        Object.assign(OFFICIAL_STORES, normalized);
+        localStorage.setItem(STORES_CACHE_KEY, JSON.stringify(normalized));
+        if (typeof onGateCodeInput === 'function') onGateCodeInput();
+        if (typeof populateMultiStoreSelect === 'function' && state.sessionEntered && roleCfg().multiStore) {
+          populateMultiStoreSelect();
+        }
+      })
+      .catch(() => {});
+
+    // IA / OCR Rápido: Pré-processamento em canvas (800px P&B alto contraste) + worker reaproveitado
+    let _ocrWorker = null;
+    let _ocrWorkerPromise = null;
+
+    let _ocrWarmed = false;
+    function getOcrWorker() {
+      if (_ocrWorker) return Promise.resolve(_ocrWorker);
+      if (!_ocrWorkerPromise) {
+        _ocrWorkerPromise = Tesseract.createWorker('por').then((w) => {
+          _ocrWorker = w;
+          return w;
+        }).catch((err) => {
+          _ocrWorkerPromise = null;
+          throw err;
+        });
+      }
+      return _ocrWorkerPromise;
+    }
+
+    function warmupOcrWorker() {
+      if (_ocrWarmed || _ocrWorkerPromise || typeof Tesseract === 'undefined' || !navigator.onLine) return;
+      _ocrWarmed = true;
+      const runIdle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+      runIdle(() => {
+        getOcrWorker().then(() => {
+          const st = document.getElementById('ocrStatus');
+          if (st && st.textContent.includes('pré-aquecer')) {
+            st.textContent = '⚡ IA pronta para leitura rápida.';
+          }
+        }).catch(() => { _ocrWarmed = false; });
+      });
+    }
+
+    function preprocessLabelImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const maxW = 1200;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const d = imageData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const contrast = (gray - 128) * 1.55 + 128;
+            const v = contrast < 0 ? 0 : (contrast > 255 ? 255 : contrast);
+            d[i] = d[i + 1] = d[i + 2] = v;
+          }
+          ctx.putImageData(imageData, 0, 0);
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao otimizar imagem'))), 'image/jpeg', 0.8);
+        };
+        img.onerror = (err) => {
+          URL.revokeObjectURL(url);
+          reject(err);
+        };
+        img.src = url;
+      });
+    }
+
+    async function scanLabelPhoto(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById('ocrStatus');
+      const previewEl = document.getElementById('labelPreview');
+      const btnScan = document.getElementById('btnScanLabel');
+      const expEl = document.getElementById('rec-exp');
+      const prodEl = document.getElementById('rec-prod');
+      const lotEl = document.getElementById('rec-lot');
+
+      previewEl.src = URL.createObjectURL(file);
+      previewEl.classList.remove('hidden');
+      statusEl.textContent = '⚡ Otimizando foto e lendo etiqueta...';
+      btnScan.disabled = true;
+
+      try {
+        const [fastBlob, worker] = await Promise.all([
+          preprocessLabelImage(file),
+          getOcrWorker()
+        ]);
+        const { data } = await worker.recognize(fastBlob);
+        const rawLines = (data && data.text ? data.text : '')
+          .split('\n')
+          .map((l) => l.replace(/\s+/g, ' ').trim())
+          .filter((l) => l.length >= 3);
+        const rawText = rawLines.join(' ');
+
+        // 1. Validade
+        const dateRegex = /\b(0[1-9]|[12][0-9]|3[01])[\/\-. ](0[1-9]|1[0-2])[\/\-. ](\d{2}|\d{4})\b/g;
+        const dates = [...rawText.matchAll(dateRegex)].map((m) => {
+          const year = m[3].length === 2 ? `20${m[3]}` : m[3];
+          return `${year}-${m[2]}-${m[1]}`;
+        }).filter((d) => {
+          const y = Number(d.slice(0, 4));
+          return y >= 2025 && y <= 2035;
+        }).sort();
+
+        if (dates.length > 0 && expEl) {
+          expEl.value = dates[dates.length - 1];
+        }
+
+        // 2. Lote (aceita erros comuns de OCR como L0TE/L0T e fallback numérico longo)
+        const batchMatch = rawText.match(/\b(?:L[O0]TE|L[O0]T|LT)[:.\s#\-]*([A-Z0-9][A-Z0-9\-]{3,20})/i);
+        const numericLotMatch = !batchMatch ? rawText.match(/\b(\d{7,15})\b/) : null;
+        const detectedLot = batchMatch ? batchMatch[1].toUpperCase() : (numericLotMatch ? numericLotMatch[1] : '');
+        if (detectedLot && lotEl) {
+          lotEl.value = detectedLot;
+        }
+
+        // 3. Nome do produto (busca de baixo para cima, aceita VAR/V4R e preserva produtos com "MADERO" no nome)
+        const cleanProd = (s) => s.replace(/^[^a-zA-ZÀ-ÿ0-9]+/, '').replace(/^V[A4]R\s*[-–:.]?\s*/i, '').trim();
+        const bottomFirstLines = [...rawLines].reverse();
+        const isIgnoredLine = (cleaned) => {
+          if (!/[a-zA-ZÀ-ÿ]{4,}/.test(cleaned)) return true;
+          if (/\bMADERO\b/i.test(cleaned) && /^(?:MADERO\s*$|.*(?:INDUSTRIA|COMERCIO|RESTAURANTE|LTDA|S\/?A))/i.test(cleaned)) return true;
+          if (/^(?:L[O0]TE|LT|L[O0]T|VAL|VALIDADE|VENC|FAB|DATA|PESO|QTD|QTDE|UN\b|SEMANA|COD|DT\s*APONT|NO\s*OP|OP\b|ID\b|N\s*[-–]?\s*CX|CNPJ|CPF|SIF|INSPE|ORIGEM|TEMP|CONSERV|MANT|ARMAZ|INDUSTRIA|IND\.)/i.test(cleaned)) return true;
+          if (/\b(0[1-9]|[12][0-9]|3[01])[\/\-. ](0[1-9]|1[0-2])[\/\-. ](\d{2}|\d{4})\b/.test(cleaned) && (cleaned.match(/[a-zA-ZÀ-ÿ]+/g) || []).length <= 2) return true;
+          return false;
+        };
+        const varLine = bottomFirstLines.find((line) => /\bV[A4]R\s*[-–:.]?\s*[A-ZÀ-Ÿ]/i.test(line));
+        const prodLine = varLine
+          ? cleanProd(varLine)
+          : cleanProd(bottomFirstLines.find((line) => !isIgnoredLine(cleanProd(line))) || '');
+        if (prodLine && prodEl && !prodEl.value.trim()) {
+          prodEl.value = prodLine.slice(0, 60);
+        }
+
+        const found = [];
+        if (prodLine) found.push('Produto');
+        if (detectedLot) found.push('Lote');
+        if (dates.length) found.push('Validade');
+
+        statusEl.textContent = found.length
+          ? `✅ Detectado: ${found.join(', ')}. Confira e informe a quantidade.`
+          : '⚠️ Pouco texto nítido. Aproxime a câmera da etiqueta com boa luz.';
+      } catch (_) {
+        statusEl.textContent = '❌ Erro ao ler a foto. Tente novamente.';
+      } finally {
+        btnScan.disabled = false;
+        event.target.value = '';
+      }
+    }
+
+    // ADMIN MULTI-UNIDADE & SESSÕES
+    function recordActiveSession(code, name, actor, role) {
+      state.activeSessions = state.activeSessions || {};
+      const key = `${code}:${actor.toLowerCase()}`;
+      state.activeSessions[key] = {
+        storeCode: code,
+        storeName: name,
+        actor,
+        role,
+        roleLabel: ROLE_META[role]?.label || role,
+        lastSeen: new Date().toISOString()
+      };
+    }
+
+    function renderAdminPanel() {
+      if (state.role !== 'administrativo') return;
+      const mergedStores = { ...OFFICIAL_STORES, ...(state.stores || {}) };
+      const today = todayLocalIso();
+      const month = currentMonthPrefix();
+
+      // Resumo global
+      const totalBatches = state.batches.length;
+      const expiredBatches = state.batches.filter(b => daysUntil(b.exp) < 0).length;
+      const cashTodaySum = Object.entries(state.cashClose || {})
+        .filter(([k]) => k.endsWith(`:${today}`))
+        .reduce((acc, [, v]) => acc + (Number(v?.value) || 0), 0);
+
+      document.getElementById('admin-summary-grid').innerHTML = `
+        <div class="stat-box"><div class="stat-val" style="color:var(--green-light);">${money(cashTodaySum)}</div><div class="sub">Caixa hoje (total)</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--red);">${expiredBatches}</div><div class="sub">Vencidos (rede)</div></div>
+        <div class="stat-box"><div class="stat-val">${totalBatches}</div><div class="sub">Lotes ativos</div></div>
+      `;
+
+      // Colaboradores por loja (sessões locais + últimos logs de acesso)
+      const _mergedMap = {};
+      Object.values(state.activeSessions || {}).forEach(s => { _mergedMap[`${s.storeCode}:${s.actor.toLowerCase()}`] = s; });
+      (_sbRemoteSessions || []).forEach(r => {
+        _mergedMap[`${r.store_code}:${String(r.actor || '').toLowerCase()}`] = {
+          storeCode: r.store_code,
+          storeName: mergedStores[r.store_code] || `Unidade ${r.store_code}`,
+          actor: r.actor,
+          role: r.role,
+          roleLabel: r.role_label || ROLE_META[r.role]?.label || r.role,
+          lastSeen: r.last_seen
+        };
+      });
+      const sessions = Object.values(_mergedMap);
+      const byStore = {};
+      sessions.forEach(s => {
+        if (!byStore[s.storeCode]) byStore[s.storeCode] = [];
+        byStore[s.storeCode].push(s);
+      });
+
+      const usersEl = document.getElementById('admin-active-users');
+      const storeCodes = Object.keys(byStore).sort();
+      if (!storeCodes.length) {
+        usersEl.innerHTML = `<div class="sub">Nenhuma sessão registrada ainda. Sessões sincronizadas via Supabase Realtime + cache local.</div>`;
+      } else {
+        usersEl.innerHTML = storeCodes.map(code => {
+          const sName = mergedStores[code] || `Unidade ${code}`;
+          const list = byStore[code].sort((a,b) => b.lastSeen.localeCompare(a.lastSeen));
+          return `
+            <div class="audit-item">
+              <div class="row"><strong>${code} — ${sName}</strong><span class="badge b-green">${list.length} colab.</span></div>
+              ${list.map(u => `<div class="sub">• ${u.actor} (${u.roleLabel}) — ${new Date(u.lastSeen).toLocaleString('pt-BR')}</div>`).join('')}
+            </div>`;
+        }).join('');
+      }
+
+      const mFilterEl = document.getElementById('admin-month-filter');
+      if (mFilterEl && !mFilterEl.value) mFilterEl.value = month;
+      const selMonth = (mFilterEl && mFilterEl.value) || month;
+      const searchQ = (document.getElementById('admin-store-search')?.value || '').trim().toLowerCase();
+
+      // Visão por loja com dados ativos (dia atual e mês selecionado)
+      const activeStoreCodes = [...new Set([
+        state.storeCode,
+        ...state.batches.map(b => b.store),
+        ...Object.keys(state.cashClose || {}).map(k => k.split(':')[0])
+      ])].filter(code => {
+        if (!searchQ) return true;
+        const sName = (mergedStores[code] || '').toLowerCase();
+        return code.toLowerCase().includes(searchQ) || sName.includes(searchQ);
+      }).sort();
+
+      document.getElementById('admin-stores-overview').innerHTML = activeStoreCodes.length ? activeStoreCodes.map(code => {
+        const sName = mergedStores[code] || `Unidade ${code}`;
+        const sBatches = state.batches.filter(b => b.store === code);
+        const sExp = sBatches.filter(b => daysUntil(b.exp) < 0).length;
+        const sCashToday = state.cashClose?.[`${code}:${today}`]?.value || 0;
+        const sCashMonth = Object.entries(state.cashClose || {})
+          .filter(([k, v]) => k.startsWith(`${code}:${selMonth}`) && Number(v?.value) > 0)
+          .reduce((acc, [, v]) => acc + (Number(v.value) || 0), 0);
+        const kpiRec = state.kpis?.[`${code}:${selMonth}`]?.pillars;
+        const kpiFinal = kpiRec ? computeKpisStrict(kpiRec).final + '%' : '—';
+        return `
+          <div class="audit-item">
+            <div class="row">
+              <strong>${code} — ${sName}</strong>
+              <span class="badge ${sExp > 0 ? 'b-red' : 'b-green'}">${sExp} venc.</span>
+            </div>
+            <div class="sub">Caixa hoje: ${money(sCashToday)} • Mês (${selMonth}): ${money(sCashMonth)} • Lotes: ${sBatches.length} • KPI: ${kpiFinal}</div>
+          </div>`;
+      }).join('') : `<div class="sub" style="text-align:center;padding:8px 0;">Nenhuma loja encontrada para o filtro.</div>`;
+    }
+
+    function clearInactiveSessions() {
+      const cutoff = Date.now() - 24 * 3600 * 1000;
+      const next = {};
+      Object.entries(state.activeSessions || {}).forEach(([k, v]) => {
+        if (new Date(v.lastSeen).getTime() >= cutoff) next[k] = v;
+      });
+      state.activeSessions = next;
+      saveState();
+      renderAdminPanel();
+      toast('Sessões com mais de 24h removidas.');
+    }
+
+    function adminSaveStore() {
+      const code = document.getElementById('adm-store-code').value.trim().toUpperCase();
+      const name = document.getElementById('adm-store-name').value.trim();
+      if (!code || !name) return toast('Informe código e nome da unidade.');
+      state.stores[code] = name;
+      OFFICIAL_STORES[code] = name;
+      sbEnsureStore(code, name);
+      pushAudit('ADMIN', `Unidade salva: ${code} - ${name}`);
+      saveState();
+      populateMultiStoreSelect();
+      renderAdminPanel();
+      document.getElementById('adm-store-code').value = '';
+      document.getElementById('adm-store-name').value = '';
+      toast('Unidade salva!');
+    }
+
+    function exportConsolidatedCsv() {
+      const rows = [['Tipo','Loja','Produto','Lote','Qtd','Unidade','Validade/Data','Valor']];
+      state.batches.forEach(b => {
+        rows.push(['LOTE_ATIVO', b.store, b.prod, b.lot || '', b.qty, b.unit, b.exp, (b.qty * (b.price || 0)).toFixed(2)]);
+      });
+      state.movements.forEach(m => {
+        rows.push([m.type, m.store, m.prod, m.lot || '', m.qty || '', m.unit || '', m.ts.slice(0,10), (m.value || 0).toFixed(2)]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `madero_v19_consolidado_${todayLocalIso()}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('CSV consolidado exportado!');
+    }
+
+    function adminPurgeStoreBatches() {
+      if (!confirm(`Apagar todos os lotes ativos da loja ${state.storeCode}?`)) return;
+      const _removedIds = state.batches.filter(b => b.store === state.storeCode).map(b => b.id);
+      state.batches = state.batches.filter(b => b.store !== state.storeCode);
+      _removedIds.forEach(id => sbDeleteBatch(id));
+      pushAudit('ADMIN', `Lotes da loja ${state.storeCode} removidos`);
+      saveState();
+      renderAll();
+      renderAdminPanel();
+      toast('Lotes removidos.');
+    }
+
+    function adminClearTestAudits() {
+      if (!confirm('Limpar logs de auditoria desta sessão?')) return;
+      state.auditLog = [];
+      saveState();
+      renderAuditLog();
+      toast('Logs limpos.');
+    }
+
+    // SUPABASE CLOUD SYNC (Madero Control Multi-Unidade)
+    const SUPABASE_URL = 'https://xztmjetehmmdlqbggxtx.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_X92C-hl4-nPU6Ds4gFtuPA_kzdZU8oK';
+    let sb = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+    } catch (_) {}
+
+    let _sbPresenceTimer = null;
+    let _sbRemoteSessions = [];
+
+    const SB_QUEUE_KEY = 'madero_sb_queue_v1';
+    let _sbSyncing = false;
+
+    function loadSbQueue() {
+      try {
+        const q = JSON.parse(localStorage.getItem(SB_QUEUE_KEY) || '[]');
+        return Array.isArray(q) ? q : [];
+      } catch (_) { return []; }
+    }
+
+    function saveSbQueue(q) {
+      try { localStorage.setItem(SB_QUEUE_KEY, JSON.stringify(q.slice(-300))); } catch (_) {}
+    }
+
+    function enqueueSbOp(op) {
+      const q = loadSbQueue();
+      q.push({ ...op, queuedAt: new Date().toISOString() });
+      saveSbQueue(q);
+      flushSbQueue();
+    }
+
+    async function executeSbOp(op) {
+      if (!sb) return false;
+      if (op.type === 'store') {
+        const { error } = await sb.from('stores').upsert(op.payload, { onConflict: 'code' });
+        return !error;
+      }
+      if (op.type === 'session') {
+        const { error } = await sb.from('sessions').upsert(op.payload, { onConflict: 'id' });
+        return !error;
+      }
+      if (op.type === 'batch_upsert') {
+        const { error } = await sb.from('batches').upsert(op.payload, { onConflict: 'id' });
+        return !error;
+      }
+      if (op.type === 'batch_delete') {
+        const { error } = await sb.from('batches').delete().eq('id', op.id);
+        return !error;
+      }
+      if (op.type === 'cash_upsert') {
+        const { error } = await sb.from('cash_closes').upsert(op.payload, { onConflict: 'id' });
+        return !error;
+      }
+      if (op.type === 'kpi_upsert') {
+        const { error } = await sb.from('kpis').upsert(op.payload, { onConflict: 'id' });
+        return !error;
+      }
+      if (op.type === 'audit_insert') {
+        const { error } = await sb.from('audit_logs').insert(op.payload);
+        return !error;
+      }
+      if (op.type === 'user_pin_upsert') {
+        const { error } = await sb.from('user_pins').upsert(op.payload, { onConflict: 'id' });
+        return !error;
+      }
+      return true;
+    }
+
+    async function flushSbQueue() {
+      if (!sb || _sbSyncing || !navigator.onLine) return;
+      _sbSyncing = true;
+      try {
+        let q = loadSbQueue();
+        if (!q.length) return;
+        const remaining = [];
+        for (let i = 0; i < q.length; i++) {
+          const ok = await executeSbOp(q[i]);
+          if (!ok) {
+            remaining.push(...q.slice(i));
+            break;
+          }
+        }
+        saveSbQueue(remaining);
+      } finally {
+        _sbSyncing = false;
+      }
+    }
+
+    async function sbEnsureStore(code, name) {
+      const payload = { code, name, updated_at: new Date().toISOString() };
+      const ok = sb ? await executeSbOp({ type: 'store', payload }) : false;
+      if (!ok) enqueueSbOp({ type: 'store', payload });
+    }
+
+    async function sbSyncSession() {
+      if (!state.sessionEntered || !state.storeCode || !state.actor) return;
+      const storeName = state.storeName || OFFICIAL_STORES[state.storeCode] || `Unidade ${state.storeCode}`;
+      await sbEnsureStore(state.storeCode, storeName);
+      const payload = {
+        id: `${state.storeCode}:${state.actor.toLowerCase()}`,
+        store_code: state.storeCode,
+        actor: state.actor,
+        role: state.role,
+        role_label: roleCfg().label,
+        last_seen: new Date().toISOString()
+      };
+      const ok = sb ? await executeSbOp({ type: 'session', payload }) : false;
+      if (!ok) enqueueSbOp({ type: 'session', payload });
+    }
+
+    function startSupabaseHeartbeat() {
+      if (_sbPresenceTimer) clearInterval(_sbPresenceTimer);
+      flushSbQueue();
+      sbPullInitialData();
+      if (!sb) return;
+      sbSyncSession();
+      _sbPresenceTimer = setInterval(() => {
+        flushSbQueue();
+        sbSyncSession();
+      }, 60000);
+      try {
+        sb.channel('madero-sessions-rt')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, () => {
+            if (state.activeTab === 'admin' && state.role === 'administrativo') {
+              sbFetchAdminSessions();
+            }
+          })
+          .subscribe();
+      } catch (_) {}
+    }
+
+    async function sbPullInitialData() {
+      if (!sb || !navigator.onLine) return;
+      try {
+        const { data: storesRows } = await sb.from('stores').select('code,name');
+        if (Array.isArray(storesRows) && storesRows.length) {
+          state.stores = state.stores || {};
+          storesRows.forEach(r => {
+            if (r.code && r.name) {
+              OFFICIAL_STORES[r.code] = r.name;
+              state.stores[r.code] = r.name;
+            }
+          });
+        }
+
+        const { data: batchRows } = await sb.from('batches').select('*').order('exp', { ascending: true });
+        if (Array.isArray(batchRows)) {
+          const remoteIds = new Set(batchRows.map(r => r.id));
+          const queuedDeletes = new Set(loadSbQueue().filter(op => op.type === 'batch_delete').map(op => op.id));
+          const localOnly = (state.batches || []).filter(b => !remoteIds.has(b.id) && !queuedDeletes.has(b.id) && b.store !== state.storeCode);
+          const mappedRemote = batchRows
+            .filter(r => !queuedDeletes.has(r.id))
+            .map(r => ({
+              id: r.id,
+              store: r.store_code,
+              prod: r.prod,
+              lot: r.lot || '',
+              sector: r.sector,
+              exp: String(r.exp).slice(0, 10),
+              qty: Number(r.qty) || 0,
+              unit: r.unit,
+              price: Number(r.price) || 0,
+              createdAt: r.created_at
+            }));
+          state.batches = [...mappedRemote, ...localOnly];
+        }
+
+        const { data: cashRows } = await sb.from('cash_closes').select('*');
+        if (Array.isArray(cashRows)) {
+          state.cashClose = state.cashClose || {};
+          cashRows.forEach(r => {
+            const key = r.id || `${r.store_code}:${String(r.close_date).slice(0, 10)}`;
+            const existing = state.cashClose[key];
+            if (!existing || new Date(r.updated_at || 0) >= new Date(existing.updatedAt || 0)) {
+              state.cashClose[key] = {
+                value: Number(r.value) || 0,
+                updatedAt: r.updated_at,
+                actor: r.actor
+              };
+            }
+          });
+        }
+
+        const { data: kpiRows } = await sb.from('kpis').select('*');
+        if (Array.isArray(kpiRows)) {
+          state.kpis = state.kpis || {};
+          state.kpiLocks = state.kpiLocks || {};
+          kpiRows.forEach(r => {
+            const key = r.id || `${r.store_code}:${r.month_ref}`;
+            const prev = state.kpis[key] || {};
+            state.kpis[key] = {
+              ...prev,
+              pillars: r.pillars || {},
+              updatedAt: r.updated_at,
+              actor: prev.actor || 'Supabase'
+            };
+            state.kpiLocks[key] = {
+              ...(state.kpiLocks[key] || {}),
+              locked: Boolean(r.locked)
+            };
+          });
+        }
+
+        saveState();
+        renderAll();
+        if (state.activeTab === 'kpis') renderKpis();
+        if (state.activeTab === 'admin' && state.role === 'administrativo') {
+          renderAdminPanel();
+          sbFetchAdminSessions();
+        }
+      } catch (_) {}
+    }
+
+    async function sbFetchAdminSessions() {
+      if (!sb) return;
+      try {
+        const { data } = await sb.from('sessions').select('*').order('last_seen', { ascending: false });
+        if (Array.isArray(data)) {
+          _sbRemoteSessions = data;
+          renderAdminPanel();
+        }
+      } catch (_) {}
+    }
+
+    async function sbPushBatch(b) {
+      const storeName = state.stores[b.store] || OFFICIAL_STORES[b.store] || `Unidade ${b.store}`;
+      await sbEnsureStore(b.store, storeName);
+      const payload = {
+        id: b.id,
+        store_code: b.store,
+        prod: b.prod,
+        lot: b.lot || '',
+        sector: b.sector,
+        exp: b.exp,
+        qty: b.qty,
+        unit: b.unit,
+        price: b.price || 0,
+        created_at: b.createdAt || new Date().toISOString()
+      };
+      const ok = sb ? await executeSbOp({ type: 'batch_upsert', payload }) : false;
+      if (!ok) enqueueSbOp({ type: 'batch_upsert', payload });
+    }
+
+    async function sbDeleteBatch(id) {
+      const ok = sb ? await executeSbOp({ type: 'batch_delete', id }) : false;
+      if (!ok) enqueueSbOp({ type: 'batch_delete', id });
+    }
+
+    async function sbPushCash(storeCode, closeDate, value, actor) {
+      const storeName = state.stores[storeCode] || OFFICIAL_STORES[storeCode] || `Unidade ${storeCode}`;
+      await sbEnsureStore(storeCode, storeName);
+      const payload = {
+        id: `${storeCode}:${closeDate}`,
+        store_code: storeCode,
+        close_date: closeDate,
+        value,
+        actor,
+        updated_at: new Date().toISOString()
+      };
+      const ok = sb ? await executeSbOp({ type: 'cash_upsert', payload }) : false;
+      if (!ok) enqueueSbOp({ type: 'cash_upsert', payload });
+    }
+
+    async function sbPushKpi(storeCode, monthRef, pillars, locked) {
+      const storeName = state.stores[storeCode] || OFFICIAL_STORES[storeCode] || `Unidade ${storeCode}`;
+      await sbEnsureStore(storeCode, storeName);
+      const payload = {
+        id: `${storeCode}:${monthRef}`,
+        store_code: storeCode,
+        month_ref: monthRef,
+        pillars: pillars || {},
+        locked: Boolean(locked),
+        updated_at: new Date().toISOString()
+      };
+      const ok = sb ? await executeSbOp({ type: 'kpi_upsert', payload }) : false;
+      if (!ok) enqueueSbOp({ type: 'kpi_upsert', payload });
+    }
+
+    async function sbPushAudit(type, detail, extra = '') {
+      const payload = {
+        store_code: state.storeCode || '0000',
+        type,
+        actor: actorLabel(),
+        detail,
+        extra
+      };
+      const ok = sb ? await executeSbOp({ type: 'audit_insert', payload }) : false;
+      if (!ok) enqueueSbOp({ type: 'audit_insert', payload });
+    }
+
+    function updateNetBadge() {
+      const el = document.getElementById('hdr-net-badge');
+      if (!el) return;
+      if (navigator.onLine) {
+        el.textContent = '● Online';
+        el.className = 'badge b-green';
+        el.style.fontSize = '10px';
+      } else {
+        el.textContent = '● Sem rede';
+        el.className = 'badge b-yellow';
+        el.style.fontSize = '10px';
+      }
+    }
+
+    window.addEventListener('online', () => {
+      updateNetBadge();
+      flushSbQueue();
+      sbPullInitialData();
+      if (state.sessionEntered) warmupOcrWorker();
+    });
+    window.addEventListener('offline', updateNetBadge);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    (async function init() {
+      loadState();
+      await ensureDefaultPinHashes();
+      syncGate();
+      applyRbac();
+      if (state.sessionEntered) {
+        startSupabaseHeartbeat();
+        warmupOcrWorker();
+        renderAll();
+        showTab(state.activeTab || 'home');
+      }
+    })();
+  </script>
+</body>
+</html>
