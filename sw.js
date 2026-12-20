@@ -1,8 +1,9 @@
-const CACHE_NAME = 'madero-control-v20-inv-1';
+const CACHE_NAME = 'madero-control-v20-inv-3';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './1797785457335.jpg'
 ];
 
 self.addEventListener('install', (event) => {
