@@ -320,7 +320,7 @@
           <button type="button" id="btnScanLabel" class="btn btn-sm btn-block" style="background:#2563eb;" onclick="document.getElementById('labelPhotoInput').click()">
             Tirar foto da etiqueta
           </button>
-          <div id="ocrStatus" class="sub" style="margin-top:6px;">IA pronta para pré-aquecer em segundo plano.</div>
+          <div id="ocrStatus" class="sub" style="margin-top:6px;">IA pronta para leitura.</div>
           <img id="labelPreview" alt="Prévia da etiqueta" class="hidden" style="width:100%;max-height:180px;object-fit:contain;margin-top:8px;border-radius:8px;" />
         </div>
 
@@ -904,23 +904,98 @@
     };
 
     const KPI_SCHEMA = [
-      { id: 'qualidade', title: '1. Qualidade (50% + 9%)', max: 59, items: [
-        { key: 'checklist_veritas', label: 'Check List Veritas', meta: '5% + 1%' },
-        { key: 'nps', label: 'NPS', meta: '3% + 1%' }
-      ]},
-      { id: 'rh', title: '2. RH (35% + 6%)', max: 41, items: [
-        { key: 'absenteismo', label: 'Absenteísmo', meta: '5% + 1%' },
-        { key: 'turnover', label: 'Turnover', meta: '5% + 1%' }
-      ]},
-      { id: 'estoque', title: '3. Estoque (15% + 10%)', max: 25, items: [
-        { key: 'cpv', label: 'CPV', meta: '7,5% + 1,5%' },
-        { key: 'consumo_secos', label: 'Consumo de Secos', meta: '7,5% + 1,5%' }
-      ]},
-      { id: 'delivery', title: '4. Delivery (0–115%)', max: 115, items: [
-        { key: 'tempo_produto_embalado', label: 'Tempo embalado', meta: '20% + 6%' },
-        { key: 'nota_ifood', label: 'Nota iFood', meta: '10%' }
-      ]}
+      {
+        id: 'qualidade',
+        title: '1. Qualidade (50% + 9%)',
+        max: 59,
+        items: [
+          { key: 'checklist_veritas', label: 'Check List Veritas', meta: '5% + 1%' },
+          { key: 'kds_tempo_medio', label: 'KDS: Tempo médio', meta: '5% + 1%' },
+          { key: 'kds_tempo_maximo', label: 'KDS: Tempo máximo', meta: '5% + 1%' },
+          { key: 'kds_tempo_limite', label: 'KDS: Tempo limite', meta: '5% + 2%' },
+          { key: 'checklist_qualidade', label: 'Check List Qualidade', meta: '5% + 1%' },
+          { key: 'reclamacoes', label: 'Reclamações', meta: '17% + 1% (a confirmar)' },
+          { key: 'detratores', label: 'Detratores', meta: '17% + 1% (a confirmar)' },
+          { key: 'nps', label: 'NPS', meta: '3% + 1%' },
+          { key: 'checklist_monitoramento', label: 'Check List Monitoramento', meta: '5% + 1%' }
+        ]
+      },
+      {
+        id: 'rh',
+        title: '2. Recursos Humanos (35% + 6%)',
+        max: 41,
+        items: [
+          { key: 'absenteismo', label: 'Absenteísmo', meta: '5% + 1%' },
+          { key: 'turnover', label: 'Turnover', meta: '5% + 1%' },
+          { key: 'inconsistencia_ponto', label: 'Inconsistência de ponto', meta: '5%' },
+          { key: 'nps_pulse', label: 'NPS - Pesquisa Pulse', meta: '5% + 1%' },
+          { key: 'nota_moradias', label: 'Nota de Moradias', meta: '5% + 1%' },
+          { key: 'reducao_hora_extra', label: 'Redução de Hora Extra', meta: '5% + 2%' },
+          { key: 'gestao_epi', label: 'Gestão de EPI', meta: '5%' }
+        ]
+      },
+      {
+        id: 'estoque',
+        title: '3. Gestão de Estoque (15% + 10%)',
+        max: 25,
+        items: [
+          { key: 'cpv', label: 'CPV', meta: '7,5% + 1,5%' },
+          { key: 'consumo_secos', label: 'Consumo de Secos', meta: '7,5% + 1,5%' },
+          { key: 'bonus_estoque_ouro', label: 'Bônus Estoque de Ouro', meta: '7%' }
+        ]
+      },
+      {
+        id: 'delivery',
+        title: '4. Delivery Multiplicador (0% a 115%)',
+        max: 115,
+        items: [
+          { key: 'tempo_produto_embalado', label: 'Tempo do produto embalado', meta: '20% + 6%' },
+          { key: 'tempo_em_rota', label: 'Tempo em rota', meta: '20% + 6%' },
+          { key: 'cancelamento_pedidos', label: 'Cancelamento de pedidos', meta: '25% + 3%' },
+          { key: 'fechamento_plataforma', label: 'Fechamento de plataforma', meta: '25%' },
+          { key: 'nota_ifood', label: 'Nota iFood', meta: '10%' }
+        ]
+      }
     ];
+
+    const KPI_SEED_2026_10 = {
+      pillars: {
+        qualidade: {
+          checklist_veritas: { meta: '5% + 1%', res: '', ating: '6' },
+          kds_tempo_medio: { meta: '5% + 1%', res: '', ating: '2' },
+          kds_tempo_maximo: { meta: '5% + 1%', res: '', ating: '6' },
+          kds_tempo_limite: { meta: '5% + 2%', res: '', ating: '7' },
+          checklist_qualidade: { meta: '5% + 1%', res: '', ating: '2' },
+          reclamacoes: { meta: '17% + 1% (a confirmar)', res: '', ating: '8' },
+          detratores: { meta: '17% + 1% (a confirmar)', res: '', ating: '' },
+          nps: { meta: '3% + 1%', res: '', ating: '3' },
+          checklist_monitoramento: { meta: '5% + 1%', res: '', ating: '3' }
+        },
+        rh: {
+          absenteismo: { meta: '5% + 1%', res: '', ating: '0' },
+          turnover: { meta: '5% + 1%', res: '', ating: '0' },
+          inconsistencia_ponto: { meta: '5%', res: '', ating: '5' },
+          nps_pulse: { meta: '5% + 1%', res: '', ating: '6' },
+          nota_moradias: { meta: '5% + 1%', res: '', ating: '6' },
+          reducao_hora_extra: { meta: '5% + 2%', res: '', ating: '' },
+          gestao_epi: { meta: '5%', res: '', ating: '5' }
+        },
+        estoque: {
+          cpv: { meta: '7,5% + 1,5%', res: '', ating: '0' },
+          consumo_secos: { meta: '7,5% + 1,5%', res: '', ating: '9' },
+          bonus_estoque_ouro: { meta: '7%', res: '', ating: '' }
+        },
+        delivery: {
+          tempo_produto_embalado: { meta: '20% + 6%', res: '', ating: '0' },
+          tempo_em_rota: { meta: '20% + 6%', res: '', ating: '0' },
+          cancelamento_pedidos: { meta: '25% + 3%', res: '', ating: '10' },
+          fechamento_plataforma: { meta: '25%', res: '', ating: '25' },
+          nota_ifood: { meta: '10%', res: '', ating: '0' }
+        }
+      },
+      updatedAt: new Date().toISOString(),
+      actor: 'Cartaz Oficial'
+    };
 
     let state = defaultState();
     let activeFilter = 'ALL';
@@ -966,6 +1041,10 @@
           state = { ...defaultState(), ...parsed, stores: { ...OFFICIAL_STORES, ...(parsed.stores || {}) } };
         }
       } catch (_) {}
+      if (!state.kpis) state.kpis = {};
+      if (!state.kpis['0223:2026-10']) {
+        state.kpis['0223:2026-10'] = JSON.parse(JSON.stringify(KPI_SEED_2026_10));
+      }
     }
 
     function pushAudit(type, detail, extra = '') {
@@ -1354,9 +1433,21 @@
 
     function computeKpisStrict(pillars = {}) {
       let base = 0;
-      ['qualidade','rh','estoque'].forEach(pid => Object.values(pillars[pid] || {}).forEach(r => { const n = parseFloat(String(r?.ating || '').replace(',','.')); if (!isNaN(n)) base += n; }));
-      let del = 0, filled = 0;
-      Object.values(pillars.delivery || {}).forEach(r => { const n = parseFloat(String(r?.ating || '').replace(',','.')); if (!isNaN(n)) { del += n; filled++; } });
+      ['qualidade', 'rh', 'estoque'].forEach(pid => {
+        Object.values(pillars[pid] || {}).forEach(r => {
+          const n = parseFloat(String(r?.ating || '').replace(',', '.'));
+          if (!isNaN(n)) base += n;
+        });
+      });
+      let del = 0;
+      let filled = 0;
+      Object.values(pillars.delivery || {}).forEach(r => {
+        const n = parseFloat(String(r?.ating || '').replace(',', '.'));
+        if (!isNaN(n)) {
+          del += n;
+          filled++;
+        }
+      });
       const mult = filled > 0 ? Math.min(115, Math.max(0, del)) / 100 : 1;
       return { base, mult, final: Number((base * mult).toFixed(1)) };
     }
