@@ -33,11 +33,23 @@ jobs:
           [ -f icon-192.png ] && cp icon-192.png www/ || true
           [ -f icon-512.png ] && cp icon-512.png www/ || true
 
+      - name: Preparar ícone de origem para o Capacitor Assets
+        run: |
+          mkdir -p resources
+          if [ -f icon-1024.png ]; then
+            cp icon-1024.png resources/icon.png
+          elif [ -f 1797785457335.jpg ]; then
+            cp 1797785457335.jpg resources/icon.png
+          fi
+
       - name: Instalar Capacitor e gerar projeto Android
         run: |
           npm install
           npx cap add android || true
           npx cap sync android
+          if [ -f resources/icon.png ]; then
+            npx capacitor-assets generate --android
+          fi
 
       - name: Compilar APK de Debug
         run: |
