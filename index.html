@@ -1715,9 +1715,118 @@
         btn.disabled = false;
         event.target.value = '';
       }
+  function preprocessLabelCanvas(img, scale = 2.2) {
+  const w = Math.min(1800, Math.round(img.naturalWidth * scale));
+  const h = Math.round((w / img.naturalWidth) * img.naturalHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+
+  const frame = ctx.getImageData(0, 0, w, h);
+  const d = frame.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const v = lum > 155 ? 255 : (lum < 85 ? 0 : Math.min(255, Math.max(0, (lum - 85) * 3.6)));
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(frame, 0, 0);
+  return canvas;
+}
+
+function parseMaderoLabelText(rawText) {
+  const clean = String(rawText || '').replace(/\r/g, '\n');
+  const flat = clean.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
+
+  const dm = flat.match(/VALIDADE[:\s]*(\d{2})[\/\-](\d{2})[\/\-](\d{4})/i)
+    || flat.match(/\b(0[1-9]|[12][0-9]|3[01])[\/\-](0[1-9]|1[0-2])[\/\-](\d{4})\b/);
+  const expIso = dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : '';
+
+  const lm = flat.match(/L[O0]TE[:\s.\-]*([0-9A-Z]{6,20})/i);
+  const lot = lm ? lm[1].toUpperCase() : '';
+
+  const cm = flat.match(/C[O0]D[:\s.\-]*([0-9]{6,18})/i);
+  const sku = cm ? cm[1] : '';
+
+  const qm = flat.match(/QTDE[:\s.\-]*([0-9]+(?:[.,][0-9]+)?)/i);
+  const qty = qm ? Number(qm[1].replace(',', '.')) : '';
+  const um = flat.match(/\bUN[:\s.\-]*(CX|KG|PCT|UN)\b/i);
+  const unit = um ? um[1].toLowerCase() : '';
+
+  const pm = flat.match(/VAR\s*[-–—]\s*([A-Z0-9À-Ú\s]+?)(?=\s+CX\b|\s+DT\b|\s+NO\b|$)/i);
+  const prod = pm ? pm[1].replace(/\s+/g, ' ').trim() : '';
+
+  return { expIso, lot, sku, qty, unit, prod };
+}
+
+async function scanLabelPhoto(event) {
+  const file = event.target.files?.[0];
+  const st = document.getElementById('ocrStatus');
+  const prev = document.getElementById('labelPreview');
+  const btn = document.getElementById('btnScanLabel');
+  if (!file) return;
+
+  if (typeof Tesseract === 'undefined') {
+    st.textContent = 'IA indisponível no momento; preencha validade e lote manualmente.';
+    event.target.value = '';
+    return;
+  }
+
+  const url = URL.createObjectURL(file);
+  prev.src = url;
+  prev.classList.remove('hidden');
+  btn.disabled = true;
+  st.textContent = 'Preparando etiqueta e lendo...';
+
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = url;
+    });
+
+    const canvas = preprocessLabelCanvas(img);
+    let txt = '';
+    if (typeof Tesseract.createWorker === 'function') {
+      const worker = await Tesseract.createWorker('por');
+      await worker.setParameters({
+        tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT,
+        preserve_interword_spaces: '1'
+      });
+      const res = await worker.recognize(canvas);
+      txt = res?.data?.text || '';
+      await worker.terminate();
+    } else {
+      const res = await Tesseract.recognize(canvas, 'por');
+      txt = res?.data?.text || '';
     }
 
-    function renderAll() {
+    const parsed = parseMaderoLabelText(txt);
+    if (parsed.expIso) document.getElementById('rec-exp').value = parsed.expIso;
+    if (parsed.lot) document.getElementById('rec-lot').value = parsed.lot;
+    if (parsed.sku && !document.getElementById('rec-sku').value) document.getElementById('rec-sku').value = parsed.sku;
+    if (parsed.prod && !document.getElementById('rec-prod').value) document.getElementById('rec-prod').value = parsed.prod;
+    if (parsed.qty) document.getElementById('rec-qty').value = parsed.qty;
+    if (parsed.unit && document.getElementById('rec-unit')) {
+      const sel = document.getElementById('rec-unit');
+      if ([...sel.options].some(o => o.value === parsed.unit)) sel.value = parsed.unit;
+    }
+
+    const found = [parsed.lot && 'lote', parsed.expIso && 'validade', parsed.sku && 'cód.', parsed.prod && 'produto'].filter(Boolean);
+    st.textContent = found.length
+      ? `Lido: ${found.join(', ')}. Confira antes de registrar.`
+      : 'Não foi possível ler com clareza; aproxime a câmera e tente de novo.';
+  } catch (_) {
+    st.textContent = 'Falha no OCR; preencha validade e lote manualmente.';
+  } finally {
+    URL.revokeObjectURL(url);
+    btn.disabled = false;
+    event.target.value = '';
+  }
+}
+
       document.getElementById('hdr-store').textContent = `${state.storeName} (${state.storeCode})`;
       document.getElementById('hdr-actor').textContent = `${state.actor || '—'} • ${roleCfg().label}`;
       renderHomeIndicators(); renderBatches(); renderInventory(); renderCash(); renderKpis(); renderLosses(); renderAuditLog();
