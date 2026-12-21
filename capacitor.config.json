@@ -1,0 +1,9 @@
+{
+  "appId": "com.maderocontrol.app",
+  "appName": "Madero Control",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
