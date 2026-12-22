@@ -33,6 +33,15 @@ class LabelReaderTests(unittest.TestCase):
         result = extract_fields([{"text": "PRODUTO X 25/12/2027", "confidence": 0.99}])
         self.assertIsNone(result["expiry_date"])
 
+    def test_does_not_confuse_manufacture_date_with_expiry_when_labels_are_separate(self):
+        result = extract_fields([
+            {"text": "VALIDADE:", "confidence": 0.99},
+            {"text": "FABRICAÇÃO: 01/12/2027", "confidence": 0.99},
+            {"text": "25/12/2027", "confidence": 0.99},
+        ])
+        self.assertEqual(result["manufacture_date"], "2027-12-01")
+        self.assertIsNone(result["expiry_date"])
+
     def test_rejects_ambiguous_expiry_dates(self):
         result = extract_fields([
             {"text": "VALIDADE 25/12/2027", "confidence": 0.99},
