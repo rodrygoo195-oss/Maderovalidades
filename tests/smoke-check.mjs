@@ -23,7 +23,9 @@ assert.equal(manifest.start_url, '/Maderovalidades/');
 assert.equal(manifest.scope, '/Maderovalidades/');
 for (const icon of manifest.icons) {
   assert.ok(icon.src.endsWith('.png'), 'Manifest icon must be PNG');
-  assert.match(workflow, /convert 1797820299183\.jpg/);
+  assert.match(workflow, /const sharp = require\('sharp'\)/);
+  assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
+  assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
 assert.match(sw, /madero-control-v26/);
 assert.match(html, /id="tab-home"/);
