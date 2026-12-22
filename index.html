@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Madero Control</title>
-  <meta name="theme-color" content="#16a34a" />
+  <meta name="theme-color" content="#c99a3b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Madero Control" />
@@ -239,6 +239,50 @@
     .diff-neg { color: #fca5a5; font-weight: 700; }
     .diff-pos { color: #fde047; font-weight: 700; }
     .diff-zero { color: #86efac; font-weight: 700; }
+  
+    /* MADERO CONTROL — identidade premium preta e dourada aprovada */
+    :root {
+      --bg:#070707; --surface:#111111; --surface-2:#191714;
+      --border:#342a19; --text:#f5f1e8; --muted:#aaa397;
+      --green:#bd8d35; --green-light:#e4b75a;
+      --green-bg:rgba(201,154,59,.15); --gold:#d6a443; --amber:#e5b85c;
+    }
+    body {
+      background:radial-gradient(ellipse at 50% -18%,rgba(181,132,43,.13),transparent 42%),linear-gradient(180deg,#090909 0%,#070707 55%,#0b0a08 100%);
+      color:var(--text);
+    }
+    .topbar { background:rgba(7,7,7,.94);border-bottom-color:rgba(201,154,59,.28); }
+    .topbar-inner { max-width:1120px; }
+    .container { max-width:1120px;padding:18px 16px 28px; }
+    .store-title { letter-spacing:.08em; }
+    .ver-pill { background:linear-gradient(135deg,#d8ad58,#9c6c22);color:#100d07; }
+    .card { background:linear-gradient(145deg,rgba(24,22,18,.98),rgba(14,14,13,.98));border-color:rgba(201,154,59,.2);box-shadow:0 8px 24px rgba(0,0,0,.18); }
+    .dashboard-heading { margin:8px 0 18px; }
+    .dashboard-heading h2 { font-size:clamp(23px,4vw,30px);letter-spacing:-.65px; }
+    .eyebrow { color:#e1b45b;letter-spacing:1.8px; }
+    .dashboard-kpi { background:linear-gradient(145deg,#201b12 0%,#11100e 78%);border-color:rgba(214,164,67,.3);box-shadow:inset 0 1px 0 rgba(255,224,164,.04),0 8px 22px rgba(0,0,0,.22); }
+    .dashboard-kpi strong { color:#f4d28a; }
+    .dashboard-kpi .sub { color:#c2b59d; }
+    .quick-actions button { background:linear-gradient(145deg,#211c13,#14120e);border-color:rgba(214,164,67,.24);transition:border-color .18s ease,transform .18s ease; }
+    .quick-actions button:active { border-color:var(--gold);transform:scale(.985); }
+    .module-card { background:linear-gradient(145deg,#211c13 0%,#12110f 82%);border-color:rgba(214,164,67,.28);box-shadow:0 7px 18px rgba(0,0,0,.2);transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease; }
+    .module-card:hover { border-color:rgba(226,183,90,.7);box-shadow:0 9px 24px rgba(0,0,0,.3); }
+    .module-icon,.module-open { color:#e4b75a; }
+    .nav-btn.active { color:#f1cb7b;background:rgba(201,154,59,.13);outline:1px solid rgba(201,154,59,.18); }
+    .bottom-nav { background:rgba(8,8,8,.97);border-top-color:rgba(201,154,59,.28);justify-content:center;gap:14px; }
+    .nav-btn { min-width:104px;font-size:11px;padding:8px 18px; }
+    .nav-ico { font-size:19px; }
+    .btn { background:linear-gradient(135deg,#d8ad58,#a9792b);color:#100d07; }
+    .btn-gold { background:linear-gradient(135deg,#e8c477,#b98735);color:#171006; }
+    .btn-ghost { background:#191714;color:var(--text);border:1px solid rgba(214,164,67,.28); }
+    .pill.active { color:#f1cb7b;border-color:var(--gold); }
+    input:focus,select:focus,textarea:focus { border-color:#d6a443;box-shadow:0 0 0 2px rgba(214,164,67,.12); }
+    .progress-fill { background:linear-gradient(90deg,#98702b,#e4b75a); }
+    #toast { border-color:#d6a443; }
+    #multi-store-bar { background:#11100e !important; }
+    @media(min-width:700px) { .dashboard-columns { gap:14px; }.dashboard-panel { align-self:stretch; }.module-card { min-height:164px;padding:18px; } }
+    @media(max-width:420px) { .dashboard-heading { align-items:flex-start; }.dashboard-heading .btn { flex:0 0 auto; }.dashboard-kpis { gap:8px; }.dashboard-kpi { padding:12px 10px; } }
+
   </style>
 </head>
 <body>
@@ -290,7 +334,7 @@
       <div>
         <div class="row" style="justify-content:flex-start;gap:6px;">
           <span class="store-title" id="hdr-store">MADERO CONTROL</span>
-          <span class="ver-pill" style="font-size:10px;">v22-CONVITES</span>
+          <span class="ver-pill" style="font-size:10px;">v25 • PREMIUM</span>
           <span id="hdr-lock-badge" class="badge b-yellow hidden">🔒 Mês fechado</span>
           <span id="hdr-net-badge" class="badge b-green" style="font-size:10px;">● Online</span>
         </div>
