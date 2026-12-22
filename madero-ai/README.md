@@ -55,7 +55,7 @@ Build with `docker build -t madero-ai:0.1 ./madero-ai` from the repository root.
 
 ## Remaining production gates
 
-- Connect the app UI to `madero-ai-tools` using the signed-in user's session.
+- [x] Connect the app UI to `madero-ai-tools` using the signed-in user's session (Madero AI tab; four read-only operations).
 - Add automated authenticated/unauthenticated and cross-unit integration tests with real test accounts.
 - Connect waste aggregation to the actual approved waste data schema after verifying its access rules.
 - Host the separate OCR service, configure its secrets, and deploy/verify the existing `read-label` proxy.
