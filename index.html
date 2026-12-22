@@ -501,6 +501,36 @@
       .stock-legend strong{font-size:9px}
     }
 
+
+    /* DASHBOARD COMPACTO — aproximação da referência aprovada sem alterar módulos */
+    #tab-home .reference-welcome{padding-bottom:12px}
+    #tab-home .reference-kpis{gap:12px;margin-bottom:12px}
+    #tab-home .reference-kpi{min-height:112px;padding-top:16px;padding-bottom:12px}
+    #tab-home .reference-main-grid{gap:12px;margin-bottom:12px}
+    #tab-home .reference-panel{padding:14px}
+    #tab-home .performance-chart{min-height:172px;height:172px}
+    #tab-home .stock-visual-row{min-height:172px}
+    #tab-home .stock-donut{width:142px;height:142px;flex-basis:142px}
+    #tab-home .stock-donut:before{inset:14px}
+    #tab-home .reference-bottom-grid{gap:12px}
+    #tab-home .reference-list .recent-row{padding:9px 4px}
+    #tab-home .reference-footer{margin-top:12px;padding-top:10px}
+    /* Os dois painéis analíticos extras deixam o dashboard longo; seus dados e módulos permanecem intactos. */
+    #tab-home .reference-analytics-grid{display:none!important}
+    @media(max-width:760px){
+      #tab-home .reference-welcome{padding-bottom:8px}
+      #tab-home .reference-kpis{gap:7px;margin-bottom:8px}
+      #tab-home .reference-kpi{min-height:78px;padding-top:8px;padding-bottom:7px}
+      #tab-home .reference-main-grid{gap:8px;margin-bottom:8px}
+      #tab-home .reference-panel{padding:9px}
+      #tab-home .performance-chart{min-height:96px;height:96px}
+      #tab-home .stock-visual-row{min-height:96px}
+      #tab-home .stock-donut{width:76px;height:76px;flex-basis:76px}
+      #tab-home .stock-donut:before{inset:8px}
+      #tab-home .reference-list .recent-row{padding:6px 3px}
+      #tab-home .reference-footer{margin-top:7px;padding-top:7px}
+    }
+
     </style>
 </head>
 <body>
