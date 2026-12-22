@@ -199,6 +199,53 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def analyse_image(image_base64: str, mime_type: str, engine: OCREngine) -> dict[str, Any]:
-    image = decode_image(image_base64, mime_type)
-    return extract_fields(engine.read(image))
+def analyse_image(
+    image_base64: str,
+    mime_type: str,
+    engine: OCREngine,
+    enhanced_image_base64: str | None = None,
+) -> dict[str, Any]:
+    primary = extract_fields(engine.read(decode_image(image_base64, mime_type)))
+    if not enhanced_image_base64:
+        return primary
+
+    enhanced = extract_fields(engine.read(decode_image(enhanced_image_base64, mime_type)))
+    warnings = [value for value in [primary.get("notes"), enhanced.get("notes")] if value]
+    for field, confidence_field, threshold in [
+        ("product", "product_confidence", 0.97),
+        ("lot", "lot_confidence", 0.97),
+        ("manufacture_date", "manufacture_confidence", 0.97),
+        ("expiry_date", "expiry_confidence", 0.97),
+    ]:
+        left, right = primary.get(field), enhanced.get(field)
+        if left and right and left == right:
+            primary[confidence_field] = round(min(
+                float(primary.get(confidence_field, 0)),
+                float(enhanced.get(confidence_field, 0)),
+            ), 4)
+        elif left and right and left != right:
+            primary[field] = None
+            primary[confidence_field] = 0.0
+            warnings.append(f"As duas leituras divergiram no campo {field}; confirme manualmente.")
+        elif left or right:
+            candidate = primary if left else enhanced
+            if float(candidate.get(confidence_field, 0)) >= threshold:
+                primary[field] = candidate[field]
+                primary[confidence_field] = candidate[confidence_field]
+            else:
+                primary[field] = None
+                primary[confidence_field] = 0.0
+
+    primary["confidence"] = round(min(
+        float(primary.get("confidence", 0)),
+        float(enhanced.get("confidence", 0)),
+    ), 4)
+    primary["notes"] = " ".join(dict.fromkeys(warnings))
+    primary["agents"]["label_verifier"]["conflicts"] = list(dict.fromkeys(
+        primary["agents"]["label_verifier"].get("conflicts", [])
+        + enhanced["agents"]["label_verifier"].get("conflicts", [])
+        + [w for w in warnings if "divergiram" in w]
+    ))
+    primary["requires_human_confirmation"] = True
+    primary["image_variants_compared"] = 2
+    return primary
