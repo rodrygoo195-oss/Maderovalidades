@@ -199,6 +199,31 @@
       width: 100%; max-width: 540px; background: var(--surface); border: 1px solid var(--border);
       border-radius: 18px 18px 0 0; padding: 18px 16px 24px; max-height: 90vh; overflow-y: auto;
     }
+    .dashboard-heading { display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px; }
+    .dashboard-heading h2 { font-size:22px;letter-spacing:-.4px;margin:2px 0; }
+    .eyebrow { color:var(--gold);font-size:10px;font-weight:800;letter-spacing:1.4px; }
+    .dashboard-kpis { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px; }
+    .dashboard-kpi { min-width:0;background:linear-gradient(145deg,#182231,#111821);border:1px solid var(--border);border-radius:14px;padding:13px;position:relative;overflow:hidden; }
+    .dashboard-kpi strong { display:block;font-size:clamp(18px,5vw,24px);margin:7px 0 2px;overflow-wrap:anywhere; }
+    .dashboard-kpi small { color:var(--muted);font-size:10px; }
+    .dash-icon { float:right;font-size:19px; }
+    .dashboard-columns { display:grid;grid-template-columns:1fr;gap:0; }
+    .dashboard-panel { min-width:0; }
+    .expiry-summary { display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 10px;text-align:center; }
+    .expiry-summary strong { display:block;font-size:23px; }
+    .expiry-summary span { display:block;font-size:10px; }
+    .danger-text { color:var(--red); }.warning-text { color:var(--amber); }.success-text { color:var(--green-light); }
+    .quick-actions { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px; }
+    .quick-actions button { min-height:68px;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px;font-weight:700; }
+    .quick-actions button span { display:block;font-size:19px;margin-bottom:4px; }
+    .module-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+    .module-card { display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:150px;padding:14px;background:linear-gradient(145deg,#182231,#111821);border:1px solid var(--border);border-radius:14px;color:var(--text);cursor:pointer; }
+    .module-card:active { border-color:var(--gold);transform:scale(.99); }
+    .module-icon { font-size:24px;margin-bottom:10px; }.module-card strong { font-size:14px; }.module-card small { color:var(--muted);font-size:11px;margin-top:5px;line-height:1.4; }
+    .module-open { color:var(--gold);font-size:11px;font-weight:800;margin-top:auto;padding-top:12px; }
+    .recent-activity { margin-top:8px; }.recent-row { display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border); }.recent-row:last-child { border:0; }
+    .recent-dot { width:8px;height:8px;border-radius:50%;background:var(--gold);margin-top:5px;flex:0 0 auto; }.recent-row strong { font-size:12px;display:block; }.recent-row small { color:var(--muted);font-size:10px; }
+    @media(min-width:700px) { .container { max-width:1100px; }.dashboard-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }.dashboard-columns { grid-template-columns:1fr 1fr;gap:12px; }.module-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .stat-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
     .stat-val { font-size: 16px; font-weight: 800; }
@@ -264,12 +289,12 @@
     <div class="topbar-inner">
       <div>
         <div class="row" style="justify-content:flex-start;gap:6px;">
-          <span class="store-title" id="hdr-store">Cambuí (0223)</span>
+          <span class="store-title" id="hdr-store">MADERO CONTROL</span>
           <span class="ver-pill" style="font-size:10px;">v22-CONVITES</span>
           <span id="hdr-lock-badge" class="badge b-yellow hidden">🔒 Mês fechado</span>
           <span id="hdr-net-badge" class="badge b-green" style="font-size:10px;">● Online</span>
         </div>
-        <div class="sub" id="hdr-actor">João Silva • Gerente</div>
+        <div class="sub" id="hdr-actor">Aguardando autenticação</div>
       </div>
       <button class="btn btn-ghost btn-sm" onclick="logoutShift()">Trocar turno</button>
     </div>
@@ -284,38 +309,68 @@
   </div>
 
   <main class="container">
-    <!-- TAB: HOME / FEFO -->
+    <!-- TAB: DASHBOARD -->
     <section id="tab-home">
-      <div class="stat-grid">
-        <div class="stat-box">
-          <div class="stat-val" id="home-kpi-score" style="color:var(--gold);">0%</div>
-          <div class="sub">KPI do mês</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="home-cash-month" style="color:var(--green-light);">R$ 0,00</div>
-          <div class="sub">Caixa mês</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="home-loss-month" style="color:var(--red);">R$ 0,00</div>
-          <div class="sub">Perdas mês</div>
-        </div>
+      <div class="dashboard-heading">
+        <div><div class="eyebrow">VISÃO GERAL DA UNIDADE</div><h2>Painel operacional</h2><div class="sub">Resumo dos principais resultados e pendências.</div></div>
+        <button class="btn btn-gold btn-sm" onclick="showTab('modules')">Ver módulos →</button>
       </div>
-
-      <div class="stat-grid">
-        <div class="stat-box">
-          <div class="stat-val" id="stat-total" style="color:var(--green-light);">0</div>
-          <div class="sub">Lotes ativos</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="stat-expired" style="color:var(--red);">0</div>
-          <div class="sub">Vencidos</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="stat-today" style="color:var(--amber);">0</div>
-          <div class="sub">Vence hoje</div>
-        </div>
+      <div class="dashboard-kpis">
+        <article class="dashboard-kpi"><span class="dash-icon">🎯</span><div class="sub">KPI do mês</div><strong id="home-kpi-score">0%</strong><small>Resultado consolidado</small></article>
+        <article class="dashboard-kpi"><span class="dash-icon">💰</span><div class="sub">Caixa do mês</div><strong id="home-cash-month">R$ 0,00</strong><small>Fechamentos registrados</small></article>
+        <article class="dashboard-kpi"><span class="dash-icon">♻️</span><div class="sub">Desperdício do mês</div><strong id="home-loss-month">R$ 0,00</strong><small>Perdas registradas</small></article>
+        <article class="dashboard-kpi"><span class="dash-icon">📦</span><div class="sub">Lotes ativos</div><strong id="dash-batches">0</strong><small>Produtos monitorados</small></article>
       </div>
+      <div class="dashboard-columns">
+        <article class="card dashboard-panel">
+          <div class="row"><div><strong>Saúde das validades</strong><div class="sub">Acompanhamento dos lotes da unidade</div></div><span class="badge b-green" id="dash-stock-badge">Monitorado</span></div>
+          <div class="expiry-summary">
+            <div><strong id="dash-expired" class="danger-text">0</strong><span class="sub">Vencidos</span></div>
+            <div><strong id="dash-soon" class="warning-text">0</strong><span class="sub">Atenção (7 dias)</span></div>
+            <div><strong id="dash-ok" class="success-text">0</strong><span class="sub">Dentro do prazo</span></div>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="dash-stock-progress" style="width:100%"></div></div>
+          <button class="btn btn-ghost btn-block" style="margin-top:12px" onclick="showTab('validity')">Consultar validades</button>
+        </article>
+        <article class="card dashboard-panel">
+          <div class="row"><div><strong>Acesso rápido</strong><div class="sub">Rotinas mais utilizadas</div></div><span class="sub">Atalhos</span></div>
+          <div class="quick-actions">
+            <button onclick="showTab('receive')"><span>📥</span>Recebimento</button>
+            <button onclick="showTab('inventory')"><span>📋</span>Inventário</button>
+            <button onclick="showTab('waste')"><span>♻️</span>Desperdício</button>
+            <button onclick="showTab('reports')"><span>📊</span>Relatórios</button>
+          </div>
+        </article>
+      </div>
+      <article class="card dashboard-panel">
+        <div class="row"><div><strong>Atividades recentes</strong><div class="sub">Últimos registros desta unidade</div></div><button class="btn btn-ghost btn-sm" onclick="showTab('reports')">Ver histórico</button></div>
+        <div id="dash-recent-activity" class="recent-activity"><div class="sub">Nenhuma atividade registrada.</div></div>
+      </article>
+    </section>
 
+    <!-- TAB: CENTRAL DE MÓDULOS -->
+    <section id="tab-modules" class="hidden">
+      <div class="dashboard-heading"><div><div class="eyebrow">NAVEGAÇÃO</div><h2>Todos os módulos</h2><div class="sub">Escolha a área que deseja acessar.</div></div></div>
+      <div class="module-grid">
+        <button class="module-card" onclick="showTab('validity')"><span class="module-icon">⏳</span><strong>Validades</strong><small>FEFO, lotes próximos do vencimento e vencidos</small><span class="module-open">Abrir módulo →</span></button>
+        <button class="module-card" onclick="showTab('receive')"><span class="module-icon">📥</span><strong>Recebimento</strong><small>Entrada de produtos, lotes e custos</small><span class="module-open">Abrir módulo →</span></button>
+        <button class="module-card" onclick="showTab('inventory')"><span class="module-icon">📋</span><strong>Inventário</strong><small>Saldo, contagem física e divergências</small><span class="module-open">Abrir módulo →</span></button>
+        <button class="module-card" onclick="showTab('cash')"><span class="module-icon">💰</span><strong>Caixa</strong><small>Fechamentos diários e histórico mensal</small><span class="module-open">Abrir módulo →</span></button>
+        <button class="module-card" onclick="showTab('waste')"><span class="module-icon">♻️</span><strong>Desperdício</strong><small>Lançamentos, custos e perdas por período</small><span class="module-open">Abrir módulo →</span></button>
+        <button class="module-card" onclick="showTab('reports')"><span class="module-icon">📊</span><strong>Relatórios</strong><small>Consultas, auditoria e exportações</small><span class="module-open">Abrir módulo →</span></button>
+        <button class="module-card" onclick="showTab('kpis')"><span class="module-icon">🎯</span><strong>Indicadores</strong><small>Resultados e acompanhamento de KPIs</small><span class="module-open">Abrir módulo →</span></button>
+        <button class="module-card hidden" id="module-admin" onclick="showTab('admin')"><span class="module-icon">🛡️</span><strong>Administração</strong><small>Unidades, convites e gestão de acessos</small><span class="module-open">Abrir módulo →</span></button>
+      </div>
+    </section>
+
+    <!-- TAB: VALIDADES -->
+    <section id="tab-validity" class="hidden">
+      <div class="card"><strong>Controle de validades</strong><div class="sub">Consulte os lotes por situação ou setor.</div></div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="stat-val" id="stat-total" style="color:var(--green-light);">0</div><div class="sub">Lotes ativos</div></div>
+        <div class="stat-box"><div class="stat-val" id="stat-expired" style="color:var(--red);">0</div><div class="sub">Vencidos</div></div>
+        <div class="stat-box"><div class="stat-val" id="stat-today" style="color:var(--amber);">0</div><div class="sub">Vence hoje</div></div>
+      </div>
       <div class="pills" id="fefo-pills" style="margin-bottom:10px;"></div>
       <div id="batches-list"></div>
     </section>
@@ -628,14 +683,8 @@
 
   <!-- BOTTOM NAV -->
   <nav class="bottom-nav">
-    <button class="nav-btn active" id="nav-home" onclick="showTab('home')"><span class="nav-ico">🏠</span><span>Home</span></button>
-    <button class="nav-btn" id="nav-receive" onclick="showTab('receive')"><span class="nav-ico">📦</span><span>Receber</span></button>
-    <button class="nav-btn" id="nav-inventory" onclick="showTab('inventory')"><span class="nav-ico">📋</span><span>Invent.</span></button>
-    <button class="nav-btn" id="nav-cash" onclick="showTab('cash')"><span class="nav-ico">💰</span><span>Caixa</span></button>
-    <button class="nav-btn" id="nav-waste" onclick="showTab('waste')"><span class="nav-ico">♻️</span><span>Desperdício</span></button>
-    <button class="nav-btn" id="nav-reports" onclick="showTab('reports')"><span class="nav-ico">📊</span><span>Relat.</span></button>
-    <button class="nav-btn" id="nav-kpis" onclick="showTab('kpis')"><span class="nav-ico">🎯</span><span>KPIs</span></button>
-    <button class="nav-btn hidden" id="nav-admin" onclick="showTab('admin')"><span class="nav-ico">🛡️</span><span>Admin</span></button>
+    <button class="nav-btn active" id="nav-home" onclick="showTab('home')"><span class="nav-ico">🏠</span><span>Início</span></button>
+    <button class="nav-btn" id="nav-modules" onclick="showTab('modules')"><span class="nav-ico">▦</span><span>Módulos</span></button>
   </nav>
 
   <div id="toast" class="hidden"></div>
@@ -1065,8 +1114,8 @@
 
     function defaultState() {
       return {
-        schemaVersion: 20, sessionEntered: false, storeCode: '0223', storeName: 'Cambuí',
-        stores: { ...OFFICIAL_STORES }, actor: '', role: 'gerente', activeTab: 'home',
+        schemaVersion: 21, sessionEntered: false, storeCode: '', storeName: '',
+        stores: { ...OFFICIAL_STORES }, actor: '', role: '', activeTab: 'home',
         batches: [], inventoryLogs: [], cashClose: {}, kpis: {}, kpiLocks: {},
         movements: [], auditLog: [], activeSessions: {},
         auth: { initializedDefaults: false, customHashes: {}, personalHashes: {}, failedAttempts: 0, lockUntil: 0 },
@@ -1455,7 +1504,11 @@
         lockIcon.classList.remove('hidden');
         status.innerHTML = `<span style="color:#86efac;">● Unidade oficial (${hit.code})</span>`;
       } else {
-        nameInp.readOnly = false; nameInp.classList.remove('input-locked'); lockIcon.classList.add('hidden');
+        nameInp.value = '';
+        nameInp.readOnly = true;
+        nameInp.placeholder = 'Será preenchido após selecionar a loja';
+        nameInp.classList.remove('input-locked');
+        lockIcon.classList.add('hidden');
         status.textContent = '';
       }
     }
@@ -1480,7 +1533,7 @@
     function syncGate() {
       document.getElementById('entry-gate').classList.toggle('hidden', state.sessionEntered);
       document.getElementById('gate-code').value = ''; 
-      document.getElementById('gate-actor').value = state.actor || '';
+      document.getElementById('gate-actor').value = '';
       onGateCodeInput();
     }
 
@@ -1495,10 +1548,7 @@
       document.getElementById('btn-reset-role-pin').classList.add('hidden');
       document.getElementById('btn-restore-defaults').classList.toggle('hidden', !isAdmin);
       document.getElementById('btn-lock-kpi').classList.toggle('hidden', !canPin);
-      document.getElementById('nav-kpis').classList.toggle('hidden', !cfg.kpis);
-      document.getElementById('nav-receive').classList.toggle('hidden', !cfg.batches);
-      document.getElementById('nav-cash').classList.toggle('hidden', !cfg.cash);
-      document.getElementById('nav-admin').classList.toggle('hidden', !isAdmin);
+      document.getElementById('module-admin')?.classList.toggle('hidden', !isAdmin);
       document.getElementById('cash-value-input').disabled = !cfg.cash;
       document.getElementById('btn-save-cash').disabled = !cfg.cash;
     }
@@ -1535,11 +1585,15 @@
     }
 
     function showTab(tab) {
-      ['home', 'receive', 'inventory', 'cash', 'waste', 'reports', 'kpis', 'admin'].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
-        document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
+      const tabs = ['home', 'modules', 'validity', 'receive', 'inventory', 'cash', 'waste', 'reports', 'kpis', 'admin'];
+      tabs.forEach(t => {
+        const section = document.getElementById(`tab-${t}`);
+        if (section) section.classList.toggle('hidden', t !== tab);
       });
+      ['home','modules'].forEach(t => document.getElementById(`nav-${t}`)?.classList.toggle('active', t === tab));
       state.activeTab = tab;
+      if (tab === 'home') renderDashboard();
+      if (tab === 'validity') renderBatches();
       if (tab === 'inventory') renderInventory();
       if (tab === 'cash') renderCash();
       if (tab === 'waste') renderWaste();
@@ -1811,6 +1865,28 @@
       });
       const mult = filled > 0 ? Math.min(115, Math.max(0, del)) / 100 : 1;
       return { base: Number(base.toFixed(1)), mult, final: Number((base * mult).toFixed(1)) };
+    }
+
+    function renderDashboard() {
+      const mine = (state.batches || []).filter(b => b.store === state.storeCode);
+      const expired = mine.filter(b => daysUntil(b.exp) < 0).length;
+      const soon = mine.filter(b => daysUntil(b.exp) >= 0 && daysUntil(b.exp) <= 7).length;
+      const ok = Math.max(0, mine.length - expired - soon);
+      const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+      set('dash-batches', String(mine.length));
+      set('dash-expired', String(expired));
+      set('dash-soon', String(soon));
+      set('dash-ok', String(ok));
+      const healthy = mine.length ? Math.round((ok / mine.length) * 100) : 100;
+      const progress = document.getElementById('dash-stock-progress');
+      if (progress) progress.style.width = `${healthy}%`;
+      const badge = document.getElementById('dash-stock-badge');
+      if (badge) { badge.textContent = expired ? 'Ação necessária' : soon ? 'Atenção' : 'Em dia'; badge.className = `badge ${expired ? 'b-red' : soon ? 'b-yellow' : 'b-green'}`; }
+      const recent = document.getElementById('dash-recent-activity');
+      if (recent) {
+        const items = (state.auditLog || []).filter(a => !a.store || a.store === state.storeCode).slice(0, 5);
+        recent.innerHTML = items.map(a => `<div class="recent-row"><span class="recent-dot"></span><div><strong>${escapeWasteText(a.detail || a.type || 'Atividade registrada')}</strong><small>${escapeWasteText(a.actor || 'Sistema')} • ${new Date(a.ts).toLocaleString('pt-BR')}</small></div></div>`).join('') || '<div class="sub">Nenhuma atividade registrada nesta unidade.</div>';
+      }
     }
 
     function renderHomeIndicators() {
@@ -2165,7 +2241,7 @@
     function renderAll() {
       document.getElementById('hdr-store').textContent = `${state.storeName} (${state.storeCode})`;
       document.getElementById('hdr-actor').textContent = `${state.actor || '—'} • ${roleCfg().label}`;
-      renderHomeIndicators(); renderBatches(); renderInventory(); renderCash(); renderKpis(); renderLosses(); renderAuditLog(); renderWaste();
+      renderHomeIndicators(); renderDashboard(); renderBatches(); renderInventory(); renderCash(); renderKpis(); renderLosses(); renderAuditLog(); renderWaste();
     }
 
     (function setupWasteForm() {
@@ -2185,11 +2261,16 @@
       loadState();
       populateGateStores();
       if (sb) { const { data: gateStores } = await sb.from('stores').select('code,name').order('code'); if (gateStores) populateGateStores(gateStores); }
-      state.sessionEntered = false; // Nunca confiar em sessao local antiga/PIN.
+      const restoreStoreCode = state.sessionEntered ? String(state.storeCode || '').trim().toUpperCase() : '';
+      state.sessionEntered = false; // A sessão só será restaurada após validação no Supabase.
       syncGate(); applyRbac();
       if (sb) {
         const { data } = await sb.auth.getSession();
         if (data?.session?.user) {
+          if (restoreStoreCode && lookupStore(restoreStoreCode)) {
+            document.getElementById('gate-code').value = restoreStoreCode;
+            onGateCodeInput();
+          }
           try { await loadAuthorizedProfile(data.session.user); syncGate(); applyRbac(); renderAll(); showTab('home'); }
           catch (_) { await sb.auth.signOut(); state.sessionEntered = false; syncGate(); }
         }

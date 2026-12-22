@@ -1,6 +1,6 @@
 {
   "name": "Madero Control",
-  "short_name": "Madero Control",
+  "short_name": "Madero",
   "id": "/Maderovalidades/",
   "start_url": "/Maderovalidades/",
   "scope": "/Maderovalidades/",
@@ -19,13 +19,8 @@
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
-  ]
+  ],
+  "description": "Gestão operacional e controle de validade das unidades Madero."
 }

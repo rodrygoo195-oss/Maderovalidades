@@ -1,11 +1,12 @@
-const CACHE_NAME = 'madero-control-v21';
+const CACHE_NAME = 'madero-control-v24';
 
 const ASSETS_TO_CACHE = [
   '/Maderovalidades/',
   '/Maderovalidades/index.html',
   '/Maderovalidades/manifest.json',
   '/Maderovalidades/icon-192.png',
-  '/Maderovalidades/icon-512.png'
+  '/Maderovalidades/icon-512.png',
+  '/Maderovalidades/1797820299183.jpg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -47,7 +48,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           return response;
         })
-        .catch(() => caches.match(event.request) || caches.match('/Maderovalidades/index.html'))
+        .catch(async () => (await caches.match(event.request)) || (await caches.match('/Maderovalidades/index.html')))
     );
     return;
   }

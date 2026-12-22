@@ -1,0 +1,56 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const root = new URL('../', import.meta.url);
+const read = (name) => fs.readFileSync(new URL(name, root), 'utf8');
+const html = read('index.html');
+const manifest = JSON.parse(read('manifest.json'));
+const sw = read('sw.js');
+const workflow = read('.github/workflows/build-apk.yml');
+
+assert.match(html, /<select id="gate-code"[^>]*>\s*<option value="">Selecione a loja/);
+assert.match(html, /id="gate-actor"[^>]*placeholder=/);
+assert.match(html, /Aguardando autenticação/);
+assert.doesNotMatch(html, /Cambuí \(0223\)|João Silva • Gerente/);
+assert.match(html, /storeCode: '', storeName: ''/);
+assert.match(html, /actor: '', role: ''/);
+assert.match(html, /Acesso individual\. O cargo e as lojas serão carregados das permissões aprovadas no Supabase/);
+assert.match(html, /state\.sessionEntered = false; \/\/ A sessão só será restaurada após validação no Supabase\./);
+assert.match(html, /restoreStoreCode && lookupStore\(restoreStoreCode\)/);
+
+assert.equal(manifest.start_url, '/Maderovalidades/');
+assert.equal(manifest.scope, '/Maderovalidades/');
+for (const icon of manifest.icons) {
+  assert.ok(icon.src.endsWith('.png'), 'Manifest icon must be PNG');
+  assert.match(workflow, /convert 1797820299183\.jpg/);
+}
+assert.match(sw, /madero-control-v24/);
+assert.match(html, /id="tab-home"/);
+assert.match(html, /id="tab-modules"/);
+assert.match(html, /id="tab-validity"/);
+assert.match(html, /Todos os módulos/);
+assert.match(html, /showTab\('waste'\)/);
+assert.match(html, /showTab\('inventory'\)/);
+assert.match(html, /function renderDashboard\(\)/);
+assert.match(html, /id="dash-recent-activity"/);
+assert.doesNotMatch(html, /id="nav-receive"|id="nav-inventory"|id="nav-admin"/);
+for (const asset of sw.match(/'\/Maderovalidades\/[^']+'/g) ?? []) {
+  const path = asset.slice(1, -1).replace('/Maderovalidades/', '');
+  if (path.endsWith('.png')) continue; // Created by the Android/PWA build workflow.
+  assert.ok(fs.existsSync(new URL(path, root)), `Missing cached asset: ${path}`);
+}
+
+const inlineScripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+assert.ok(inlineScripts.length > 0, 'Expected inline application script');
+for (const [index, match] of inlineScripts.entries()) {
+  new vm.Script(match[1], { filename: `index-inline-${index}.js` });
+}
+
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
+assert.deepEqual([...new Set(duplicates)], [], 'HTML IDs must be unique');
+
+console.log('Madero Control smoke tests: OK');
+console.log(`Inline scripts syntax-checked: ${inlineScripts.length}`);
+console.log(`Unique HTML IDs checked: ${ids.length}`);
