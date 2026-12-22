@@ -7,12 +7,16 @@ on:
       - "madero-ai/**"
       - "supabase/functions/read-label/**"
       - ".github/workflows/madero-ai-tests.yml"
+      - "tests/smoke-check.mjs"
+      - "index.html"
   push:
     branches: ["main"]
     paths:
       - "madero-ai/**"
       - "supabase/functions/read-label/**"
       - ".github/workflows/madero-ai-tests.yml"
+      - "tests/smoke-check.mjs"
+      - "index.html"
   workflow_dispatch:
 
 jobs:
@@ -25,10 +29,20 @@ jobs:
           python-version: "3.11"
           cache: "pip"
           cache-dependency-path: madero-ai/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Install test dependencies
         run: python -m pip install -r madero-ai/requirements-dev.txt
-      - name: Run OCR safety and extraction tests
+      - name: Run Madero AI unit and API tests
         working-directory: madero-ai
         run: python -m unittest discover -s tests -v
       - name: Compile Python modules
         run: python -m compileall -q madero-ai/app
+      - name: Type-check Supabase Edge Function
+        run: deno check supabase/functions/read-label/index.ts
+      - name: Run existing Madero Control smoke tests
+        run: node tests/smoke-check.mjs
