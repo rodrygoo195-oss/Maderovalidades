@@ -2557,15 +2557,18 @@
         if (agentBox) {
           const a = data.agents || {};
           const stock = a.stock || {}, expiry = a.expiry || {};
-          const checks = Array.isArray(stock.suggested_checks) ? stock.suggested_checks : [];
           const conflicts = Array.isArray(a.label_verifier?.conflicts) ? a.label_verifier.conflicts : [];
+          const daysRemaining = expiry.days_remaining === null || expiry.days_remaining === undefined ? null : Number(expiry.days_remaining);
           agentBox.textContent = [
             'Leitura OCR: concluída.',
             `Conferência dos campos: ${conflicts.length ? conflicts.join('; ') : 'nenhum conflito detectado pelo OCR'}.`,
-            'Consulta automática ao cadastro de estoque: ainda não executada.',
-            'Classificação de urgência da validade: depende da confirmação da data na embalagem.',
+            `Conferência de estoque: ${stock.stock_note || 'não foi possível avaliar o catálogo enviado'}`,
+            `Risco de duplicidade: ${stock.duplicate_risk || 'não avaliado'}.`,
+            `Validade: ${expiry.expiry_note || 'data ainda não confirmada'}`,
+            `Urgência: ${expiry.urgency || 'aguardando confirmação'}${daysRemaining === null || !Number.isFinite(daysRemaining) ? '' : ` (${daysRemaining} dias)`}.`,
+            `Ação sugerida: ${expiry.recommended_action || 'conferir a embalagem original'}`,
             'A leitura não altera estoque nem grava lotes. Confira todos os dados antes de salvar.'
-          ].join('\n');
+          ].join('\\n');
         }
         const warnings = [];
         if (data?.expiry_date && Number(data.expiry_confidence || 0) < 0.90) warnings.push('validade identificada com baixa segurança e não preenchida');
