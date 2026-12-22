@@ -43,7 +43,7 @@ The response matches the current Madero Control label-reader field contract (`pr
 
 ## Deterministic operations library
 
-`app/operations.py` provides validated, unit-testable calculations. The authenticated integration layer must supply unit-scoped data and enforce permissions before calling these functions. Results are advisory and never mutate inventory, waste, batches, or indicators.
+`app/operations.py` provides validated, unit-testable calculations. `app/tool_catalog.py` exposes a strict allowlist of four read-only tools and exact intent identifiers; unknown intents abstain and arbitrary SQL/function names are not accepted. The authenticated integration layer must supply unit-scoped data and enforce permissions before calling these functions. Results are advisory and never mutate inventory, waste, batches, or indicators.
 
 ## Test preparation
 
