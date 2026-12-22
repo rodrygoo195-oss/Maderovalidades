@@ -424,6 +424,19 @@
       .reference-panel-title .sub{display:none}
     }
 
+      .analytics-bars{display:flex;align-items:stretch;gap:10px;min-height:190px;padding:12px 2px 0;border-bottom:1px solid rgba(214,164,67,.2)}
+    .analytics-day{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px}
+    .analytics-value{font-size:10px;color:#d8c18e;white-space:nowrap;min-height:14px}
+    .analytics-track{height:132px;width:min(30px,75%);display:flex;align-items:flex-end;background:#ffffff0a;border-radius:5px 5px 0 0;overflow:hidden}
+    .analytics-track span{display:block;width:100%;background:linear-gradient(180deg,#e6bd66,#9d7029);border-radius:5px 5px 0 0}
+    .analytics-day small{font-size:10px;color:#aaa397}
+    .analytics-foot{padding-top:12px;color:#d8c18e;font-size:12px;font-weight:700}
+    .indicator-bars{display:flex;flex-direction:column;gap:16px;padding:12px 2px}
+    .indicator-label{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#e8e1d5;margin-bottom:7px}
+    .indicator-label strong{color:#e6bd66;font-variant-numeric:tabular-nums}
+    .indicator-track{height:9px;border-radius:20px;background:#ffffff12;overflow:hidden}
+    .indicator-track span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#9d7029,#e6bd66)}
+    @media(max-width:760px){.analytics-bars{min-height:165px;gap:5px}.analytics-track{height:112px;width:65%}.analytics-value{font-size:8px}.analytics-day small{font-size:9px}.indicator-label{font-size:11px}}
   </style>
 </head>
 <body>
@@ -542,6 +555,18 @@
           <div class="stock-visual-row"><div class="stock-donut" id="ref-stock-donut"><div><strong id="ref-stock-percent">100%</strong><small>EM DIA</small></div></div>
             <div class="stock-legend"><div><i class="legend-green"></i><span>Itens em dia<strong id="ref-stock-ok">0</strong></span></div><div><i class="legend-yellow"></i><span>Atenção<strong id="ref-stock-attention">0</strong></span></div><div><i class="legend-red"></i><span>Críticos<strong id="ref-stock-critical">0</strong></span></div></div></div>
           <button class="btn btn-ghost btn-block" onclick="showTab('validity')">Abrir estoque e validades →</button>
+        </article>
+      </div>
+
+      <div class="reference-main-grid reference-analytics-grid">
+        <article class="reference-panel">
+          <div class="reference-panel-title"><h3><span class="gold-symbol">▥</span> Vendas por dia</h3><span class="sub">Fechamentos de caixa • últimos 7 dias</span></div>
+          <div id="ref-sales-chart" class="analytics-bars"><div class="chart-empty">Os fechamentos diários aparecerão aqui.</div></div>
+          <div class="analytics-foot" id="ref-sales-total">Total dos últimos 7 dias: R$ 0,00</div>
+        </article>
+        <article class="reference-panel">
+          <div class="reference-panel-title"><h3><span class="gold-symbol">◈</span> Indicadores por pilar</h3><span class="sub">Mês atual • desempenho registrado</span></div>
+          <div id="ref-indicator-chart" class="indicator-bars"><div class="chart-empty">Preencha os indicadores para visualizar o desempenho.</div></div>
         </article>
       </div>
 
@@ -2123,6 +2148,22 @@
         const values = days.map(d=>{const key=d.toISOString().slice(0,10);const rows=(state.movements||[]).filter(x=>x.store===state.storeCode&&String(x.ts||'').slice(0,10)===key);return {label:['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.getDay()],receive:rows.filter(x=>x.type==='ENTRADA').reduce((s,x)=>s+(Number(x.qty)||0),0),waste:rows.filter(x=>x.type==='DESCARTE').reduce((s,x)=>s+(Number(x.qty)||0),0)};});
         const max=Math.max(1,...values.flatMap(x=>[x.receive,x.waste]));
         chart.innerHTML=values.map(x=>`<div class="chart-day"><div class="chart-bars"><span class="chart-bar receive" style="height:${Math.max(3,x.receive/max*100)}%"></span><span class="chart-bar waste" style="height:${Math.max(3,x.waste/max*100)}%"></span></div><small>${x.label}</small></div>`).join('');
+      }
+      const salesChart = document.getElementById('ref-sales-chart');
+      if (salesChart) {
+        const days = Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(6-i));return d;});
+        const daily = days.map(d=>{const key=`${state.storeCode}:${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;return {label:['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.getDay()],value:Number(state.cashClose?.[key]?.value)||0};});
+        const maxSales=Math.max(1,...daily.map(x=>x.value));
+        salesChart.innerHTML=daily.map(x=>`<div class="analytics-day"><div class="analytics-value">${x.value?money(x.value):'—'}</div><div class="analytics-track"><span style="height:${x.value?Math.max(4,x.value/maxSales*100):0}%"></span></div><small>${x.label}</small></div>`).join('');
+        const totalSales=daily.reduce((sum,x)=>sum+x.value,0);
+        const totalEl=document.getElementById('ref-sales-total');if(totalEl)totalEl.textContent=`Total registrado nos últimos 7 dias: ${money(totalSales)}`;
+        set('ref-sales',money(Object.entries(state.cashClose||{}).filter(([k])=>k.startsWith(`${state.storeCode}:${month}`)).reduce((sum,[,v])=>sum+(Number(v?.value)||0),0)));
+      }
+      const indicatorChart=document.getElementById('ref-indicator-chart');
+      if(indicatorChart){
+        const schema=Array.isArray(KPI_SCHEMA)?KPI_SCHEMA:[];
+        const rows=schema.map(p=>{const vals=(p.items||[]).map(it=>parseFloat(String(kpiRec.pillars?.[p.id]?.[it.key]?.ating??'').replace(',','.'))).filter(Number.isFinite);return {label:p.title,value:vals.length?Math.max(0,Math.min(100,vals.reduce((a,b)=>a+b,0)/vals.length)):null};});
+        indicatorChart.innerHTML=rows.some(x=>x.value!==null)?rows.map(x=>`<div class="indicator-row"><div class="indicator-label"><span>${escapeWasteText(x.label)}</span><strong>${x.value===null?'—':x.value.toFixed(1)+'%'}</strong></div><div class="indicator-track"><span style="width:${x.value===null?0:x.value}%"></span></div></div>`).join(''):'<div class="chart-empty">Preencha os indicadores do mês para visualizar o desempenho por pilar.</div>';
       }
     }
 
