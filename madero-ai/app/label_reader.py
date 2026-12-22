@@ -113,7 +113,8 @@ def _extract_labelled_date(lines: list[OCRLine], label_pattern: re.Pattern[str])
         # Date can be printed on the same line or the immediately following line.
         text = line.text
         score = line.confidence
-        if index + 1 < len(lines):
+        # Read the next line only when the label line itself has no date.
+        if not DATE_PATTERN.search(text) and index + 1 < len(lines):
             text += " " + lines[index + 1].text
             score = min(score, lines[index + 1].confidence)
         raw_dates = DATE_PATTERN.findall(text)
