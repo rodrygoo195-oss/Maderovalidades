@@ -283,6 +283,67 @@
     @media(min-width:700px) { .dashboard-columns { gap:14px; }.dashboard-panel { align-self:stretch; }.module-card { min-height:164px;padding:18px; } }
     @media(max-width:420px) { .dashboard-heading { align-items:flex-start; }.dashboard-heading .btn { flex:0 0 auto; }.dashboard-kpis { gap:8px; }.dashboard-kpi { padding:12px 10px; } }
 
+
+    /* REFERÊNCIA APROVADA — layout estrutural desktop + mobile */
+    .reference-sidebar{position:fixed;z-index:30;left:0;top:0;bottom:0;width:258px;padding:24px 16px 18px;background:linear-gradient(180deg,#080808,#14120e);border-right:1px solid rgba(201,154,59,.42);display:flex;flex-direction:column}
+    .sidebar-brand{padding:6px 10px 30px;text-align:center;display:flex;flex-direction:column;line-height:1}
+    .sidebar-brand span{font-family:Georgia,serif;font-size:34px;letter-spacing:-1.5px;color:#f7f4ee}
+    .sidebar-brand strong{font-size:21px;letter-spacing:5px;color:#d6a443;margin-top:6px}
+    .sidebar-menu{display:grid;gap:7px}
+    .sidebar-link{display:flex;align-items:center;gap:15px;min-height:49px;padding:0 14px;border:1px solid transparent;border-radius:9px;background:transparent;color:#e9e5dc;text-align:left;font-size:15px;font-weight:600}
+    .sidebar-link span{width:24px;text-align:center;font-size:21px;color:#d9d5cc}
+    .sidebar-link.active{background:linear-gradient(110deg,#d8ad58,#9e712b);color:#100d07;box-shadow:0 5px 18px #0008}
+    .sidebar-link.active span{color:#100d07}
+    .sidebar-signature{margin-top:auto;border:1px solid #9d772f;border-radius:10px;padding:20px 10px;text-align:center;background:#080706;display:flex;flex-direction:column;gap:4px;color:#d6a443;font-family:Georgia,serif}
+    .sidebar-signature b{font-size:23px}.sidebar-signature span{font-size:12px;letter-spacing:1px}
+    .sidebar-version{text-align:center;color:#8f887b;font-size:11px;padding-top:10px}
+    .topbar{margin-left:258px;padding:17px 28px}
+    .topbar-inner{max-width:none}
+    .topbar .store-title{font-size:16px;letter-spacing:0}
+    .container{margin-left:258px;max-width:none;width:calc(100% - 258px);padding:24px 28px 36px}
+    #multi-store-bar{margin-left:258px}
+    .reference-welcome{display:flex;align-items:center;gap:18px;padding:2px 0 22px}
+    .welcome-avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#555,#171717);border:1px solid #6d6558;color:#ddd;font-size:30px}
+    .welcome-copy h2{font-size:25px;margin:2px 0}.welcome-copy .eyebrow{font-size:10px;letter-spacing:1.6px;color:#d6a443}
+    .welcome-status{margin-left:auto;display:flex;align-items:center;gap:8px;color:#55d88b;font-size:13px}
+    .online-dot{width:9px;height:9px;border-radius:50%;background:#26d977;box-shadow:0 0 12px #26d97788}
+    .reference-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:18px}
+    .reference-kpi{position:relative;min-height:136px;padding:22px 18px 17px 72px;border:1px solid #393939;border-radius:12px;background:linear-gradient(145deg,#191919,#0e0e0e);box-shadow:0 8px 20px #0005;overflow:hidden}
+    .reference-kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:#d6a443}
+    .reference-kpi .ref-kpi-icon{position:absolute;left:20px;top:29px;font-size:30px;color:#f3f0e8}
+    .reference-kpi .sub{font-size:13px;color:#c4c0b7}
+    .reference-kpi strong{display:block;font-size:clamp(19px,2vw,27px);margin:5px 0;color:#f5f1e8;white-space:nowrap}
+    .reference-kpi small{color:#a8a196;font-size:11px}
+    .kpi-receive:before{background:#24d884}.kpi-sales:before{background:#398cff}.kpi-waste:before{background:#f04444}.kpi-score:before{background:#e7b94f}
+    .reference-main-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(300px,.95fr);gap:18px;margin-bottom:18px}
+    .reference-bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    .reference-panel{min-width:0;padding:18px;border:1px solid #393939;border-radius:12px;background:linear-gradient(145deg,#171717,#0d0d0d);box-shadow:0 8px 22px #0005}
+    .reference-panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:17px}
+    .reference-panel-title h3{font-size:17px;color:#f5f1e8}.gold-symbol{color:#e2b455;margin-right:7px}
+    .performance-legend{display:flex;justify-content:flex-end;gap:18px;color:#c9c4b9;font-size:11px;margin-bottom:10px}
+    .performance-legend i,.stock-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+    .legend-blue{background:#398cff}.legend-orange{background:#ff9f1a}.legend-green{background:#20d782}.legend-yellow{background:#f4bd30}.legend-red{background:#f04444}
+    .performance-chart{min-height:215px;display:flex;align-items:flex-end;gap:10px;padding:14px 4px 2px;border-bottom:1px solid #343434;background:repeating-linear-gradient(to bottom,transparent 0,transparent 48px,#ffffff10 49px)}
+    .chart-day{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px;height:195px}
+    .chart-bars{height:165px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px}
+    .chart-bar{width:min(28px,38%);min-height:3px;border-radius:4px 4px 0 0}
+    .chart-bar.receive{background:linear-gradient(#54a4ff,#2476e0)}.chart-bar.waste{background:linear-gradient(#ffc15b,#e57d16)}
+    .chart-day small{font-size:10px;color:#aaa397}
+    .chart-empty{margin:auto;color:#9e9689;font-size:12px;text-align:center}
+    .stock-visual-row{display:flex;align-items:center;justify-content:space-around;gap:14px;min-height:210px}
+    .stock-donut{width:174px;height:174px;flex:0 0 174px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#20d782 0 100%);position:relative}
+    .stock-donut:before{content:"";position:absolute;inset:17px;border-radius:50%;background:#111}
+    .stock-donut>div{z-index:1;display:flex;flex-direction:column;align-items:center}.stock-donut strong{font-size:31px}.stock-donut small{font-size:10px;color:#a9a195;letter-spacing:1px}
+    .stock-legend{display:grid;gap:13px}.stock-legend>div{display:flex;align-items:flex-start;gap:3px;color:#d7d2c8;font-size:12px}.stock-legend span{display:flex;flex-direction:column;gap:2px}.stock-legend strong{font-size:16px;color:#fff}
+    .text-link{border:0;background:none;color:#e5b85c;text-decoration:underline;font-weight:700;font-size:12px}
+    .reference-list{display:grid}.reference-list .recent-row{display:flex;align-items:center;gap:10px;padding:11px 3px;border-top:1px solid #292929}.reference-list .recent-row strong{font-size:12px;color:#eee}.reference-list .recent-row small{font-size:10px;color:#9d968a}
+    .reference-empty{padding:14px 2px;color:#9d968a;font-size:12px}
+    .reference-footer{display:flex;justify-content:space-between;gap:12px;margin-top:18px;padding:13px 2px;border-top:1px solid #725a2b;color:#d6a443;font-size:11px}
+    .reference-footer span+span{color:#b5afa4;text-align:right}.reference-module-shortcut{display:none}
+    .bottom-nav{display:none}
+    @media(max-width:1050px){.reference-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.reference-main-grid{grid-template-columns:1fr}.stock-visual-row{justify-content:center;gap:40px}}
+    @media(max-width:760px){.reference-sidebar{display:none}.topbar{margin-left:0;padding:10px 14px}.container{margin-left:0;width:100%;padding:14px 12px 95px}#multi-store-bar{margin-left:0}.reference-welcome{gap:10px;padding:6px 2px 16px}.welcome-avatar{width:43px;height:43px}.welcome-copy h2{font-size:18px}.welcome-copy .eyebrow{font-size:8px}.welcome-status{font-size:10px}.reference-kpis{gap:9px}.reference-kpi{min-height:112px;padding:15px 9px 12px 43px}.reference-kpi .ref-kpi-icon{left:10px;top:22px;font-size:22px}.reference-kpi .sub{font-size:10px}.reference-kpi strong{font-size:17px;white-space:normal}.reference-kpi small{font-size:9px}.reference-panel{padding:13px}.reference-panel-title h3{font-size:14px}.reference-main-grid,.reference-bottom-grid{grid-template-columns:1fr;gap:12px}.stock-donut{width:140px;height:140px;flex-basis:140px}.stock-donut:before{inset:14px}.stock-donut strong{font-size:25px}.stock-visual-row{min-height:165px;gap:20px}.performance-chart{min-height:175px}.chart-day{height:155px}.chart-bars{height:130px}.reference-footer{flex-direction:column;font-size:9px}.reference-footer span+span{text-align:left}.reference-module-shortcut{display:block;margin-top:12px;text-align:center}.bottom-nav{display:flex}.nav-btn{min-width:0;flex:1}}
+
   </style>
 </head>
 <body>
@@ -328,6 +389,26 @@
     </div>
   </div>
 
+
+  <!-- SIDEBAR — estrutura baseada na referência aprovada -->
+  <aside class="reference-sidebar" aria-label="Navegação principal">
+    <div class="sidebar-brand"><span>MADERO</span><strong>CONTROL</strong></div>
+    <nav class="sidebar-menu">
+      <button class="sidebar-link active" data-tab="home" onclick="showTab('home')"><span>⌂</span>Dashboard</button>
+      <button class="sidebar-link" data-tab="receive" onclick="showTab('receive')"><span>🚚</span>Recebimento</button>
+      <button class="sidebar-link" data-tab="validity" onclick="showTab('validity')"><span>⬡</span>Estoque / Validades</button>
+      <button class="sidebar-link" data-tab="inventory" onclick="showTab('inventory')"><span>▤</span>Inventário</button>
+      <button class="sidebar-link" data-tab="cash" onclick="showTab('cash')"><span>▣</span>Caixa</button>
+      <button class="sidebar-link" data-tab="waste" onclick="showTab('waste')"><span>♲</span>Desperdício</button>
+      <button class="sidebar-link" data-tab="reports" onclick="showTab('reports')"><span>▥</span>Relatórios</button>
+      <button class="sidebar-link" data-tab="modules" onclick="showTab('modules')"><span>▦</span>Módulos</button>
+      <button class="sidebar-link" data-tab="kpis" onclick="showTab('kpis')"><span>◫</span>Indicadores</button>
+      <button class="sidebar-link" data-tab="admin" id="sidebar-admin-link" onclick="showTab('admin')"><span>◈</span>Administração</button>
+    </nav>
+    <div class="sidebar-signature"><b>MADERO</b><span>QUALIDADE<br/>EM CADA DETALHE</span></div>
+    <div class="sidebar-version">Madero Control • Premium</div>
+  </aside>
+
   <!-- TOPBAR -->
   <header class="topbar">
     <div class="topbar-inner">
@@ -355,41 +436,45 @@
   <main class="container">
     <!-- TAB: DASHBOARD -->
     <section id="tab-home">
-      <div class="dashboard-heading">
-        <div><div class="eyebrow">VISÃO GERAL DA UNIDADE</div><h2>Painel operacional</h2><div class="sub">Resumo dos principais resultados e pendências.</div></div>
-        <button class="btn btn-gold btn-sm" onclick="showTab('modules')">Ver módulos →</button>
+      <div class="reference-welcome">
+        <div class="welcome-avatar">●</div>
+        <div class="welcome-copy"><div class="eyebrow">PAINEL DE CONTROLE OPERACIONAL</div><h2>Olá, <span id="ref-user-name">usuário</span></h2><div class="sub" id="ref-user-meta">Acompanhe os resultados e a operação da sua unidade.</div></div>
+        <div class="welcome-status"><span class="online-dot"></span><span>Online</span></div>
       </div>
-      <div class="dashboard-kpis">
-        <article class="dashboard-kpi"><span class="dash-icon">🎯</span><div class="sub">KPI do mês</div><strong id="home-kpi-score">0%</strong><small>Resultado consolidado</small></article>
-        <article class="dashboard-kpi"><span class="dash-icon">💰</span><div class="sub">Caixa do mês</div><strong id="home-cash-month">R$ 0,00</strong><small>Fechamentos registrados</small></article>
-        <article class="dashboard-kpi"><span class="dash-icon">♻️</span><div class="sub">Desperdício do mês</div><strong id="home-loss-month">R$ 0,00</strong><small>Perdas registradas</small></article>
-        <article class="dashboard-kpi"><span class="dash-icon">📦</span><div class="sub">Lotes ativos</div><strong id="dash-batches">0</strong><small>Produtos monitorados</small></article>
+
+      <div class="reference-kpis">
+        <article class="reference-kpi kpi-receive"><span class="ref-kpi-icon">⬡</span><div class="sub">Total Recebido (Mês)</div><strong id="ref-received">R$ 0,00</strong><small id="ref-received-note">Entradas registradas</small></article>
+        <article class="reference-kpi kpi-sales"><span class="ref-kpi-icon">🛒</span><div class="sub">Vendas (Mês)</div><strong id="ref-sales">—</strong><small>Fonte de vendas não conectada</small></article>
+        <article class="reference-kpi kpi-waste"><span class="ref-kpi-icon">▤</span><div class="sub">Desperdício (Mês)</div><strong id="ref-waste">R$ 0,00</strong><small id="ref-waste-note">Perdas registradas</small></article>
+        <article class="reference-kpi kpi-score"><span class="ref-kpi-icon">▥</span><div class="sub">KPI Geral</div><strong id="ref-kpi">0%</strong><small>Resultado consolidado</small></article>
       </div>
-      <div class="dashboard-columns">
-        <article class="card dashboard-panel">
-          <div class="row"><div><strong>Saúde das validades</strong><div class="sub">Acompanhamento dos lotes da unidade</div></div><span class="badge b-green" id="dash-stock-badge">Monitorado</span></div>
-          <div class="expiry-summary">
-            <div><strong id="dash-expired" class="danger-text">0</strong><span class="sub">Vencidos</span></div>
-            <div><strong id="dash-soon" class="warning-text">0</strong><span class="sub">Atenção (7 dias)</span></div>
-            <div><strong id="dash-ok" class="success-text">0</strong><span class="sub">Dentro do prazo</span></div>
-          </div>
-          <div class="progress-track"><div class="progress-fill" id="dash-stock-progress" style="width:100%"></div></div>
-          <button class="btn btn-ghost btn-block" style="margin-top:12px" onclick="showTab('validity')">Consultar validades</button>
+
+      <div class="reference-main-grid">
+        <article class="reference-panel performance-panel">
+          <div class="reference-panel-title"><h3><span class="gold-symbol">▥</span> Desempenho da Loja</h3><span class="sub">Movimentações registradas • últimos 7 dias</span></div>
+          <div class="performance-legend"><span><i class="legend-blue"></i>Recebimento</span><span><i class="legend-orange"></i>Desperdício</span></div>
+          <div id="ref-performance-chart" class="performance-chart"><div class="chart-empty">Os dados aparecerão conforme os lançamentos forem registrados.</div></div>
         </article>
-        <article class="card dashboard-panel">
-          <div class="row"><div><strong>Acesso rápido</strong><div class="sub">Rotinas mais utilizadas</div></div><span class="sub">Atalhos</span></div>
-          <div class="quick-actions">
-            <button onclick="showTab('receive')"><span>📥</span>Recebimento</button>
-            <button onclick="showTab('inventory')"><span>📋</span>Inventário</button>
-            <button onclick="showTab('waste')"><span>♻️</span>Desperdício</button>
-            <button onclick="showTab('reports')"><span>📊</span>Relatórios</button>
-          </div>
+        <article class="reference-panel stock-panel">
+          <div class="reference-panel-title"><h3><span class="gold-symbol">⬡</span> Status do Estoque</h3></div>
+          <div class="stock-visual-row"><div class="stock-donut" id="ref-stock-donut"><div><strong id="ref-stock-percent">100%</strong><small>EM DIA</small></div></div>
+            <div class="stock-legend"><div><i class="legend-green"></i><span>Itens em dia<strong id="ref-stock-ok">0</strong></span></div><div><i class="legend-yellow"></i><span>Atenção<strong id="ref-stock-attention">0</strong></span></div><div><i class="legend-red"></i><span>Críticos<strong id="ref-stock-critical">0</strong></span></div></div></div>
+          <button class="btn btn-ghost btn-block" onclick="showTab('validity')">Abrir estoque e validades →</button>
         </article>
       </div>
-      <article class="card dashboard-panel">
-        <div class="row"><div><strong>Atividades recentes</strong><div class="sub">Últimos registros desta unidade</div></div><button class="btn btn-ghost btn-sm" onclick="showTab('reports')">Ver histórico</button></div>
-        <div id="dash-recent-activity" class="recent-activity"><div class="sub">Nenhuma atividade registrada.</div></div>
-      </article>
+
+      <div class="reference-bottom-grid">
+        <article class="reference-panel">
+          <div class="reference-panel-title"><h3>◈ Solicitações de Acesso</h3><button class="text-link" onclick="showTab('admin')">Ver todas →</button></div>
+          <div id="ref-access-requests" class="reference-list"><div class="reference-empty">As solicitações pendentes serão exibidas aqui para o ADM.</div></div>
+        </article>
+        <article class="reference-panel">
+          <div class="reference-panel-title"><h3>◷ Atividades Recentes</h3><button class="text-link" onclick="showTab('reports')">Ver histórico →</button></div>
+          <div id="dash-recent-activity" class="reference-list"><div class="reference-empty">Nenhuma atividade registrada.</div></div>
+        </article>
+      </div>
+      <div class="reference-footer"><span>◈ Sistema seguro • Dados sincronizados conforme conexão disponível</span><span>Madero Control | Desenvolvido para uma operação ainda mais eficiente</span></div>
+      <div class="reference-module-shortcut"><button class="btn btn-gold" onclick="showTab('modules')">Abrir central de módulos →</button></div>
     </section>
 
     <!-- TAB: CENTRAL DE MÓDULOS -->
@@ -1635,6 +1720,9 @@
         if (section) section.classList.toggle('hidden', t !== tab);
       });
       ['home','modules'].forEach(t => document.getElementById(`nav-${t}`)?.classList.toggle('active', t === tab));
+      document.querySelectorAll('.sidebar-link').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
+      const adminLink = document.getElementById('sidebar-admin-link');
+      if (adminLink) adminLink.classList.toggle('hidden', !roleCfg().admin);
       state.activeTab = tab;
       if (tab === 'home') renderDashboard();
       if (tab === 'validity') renderBatches();
@@ -1916,20 +2004,43 @@
       const expired = mine.filter(b => daysUntil(b.exp) < 0).length;
       const soon = mine.filter(b => daysUntil(b.exp) >= 0 && daysUntil(b.exp) <= 7).length;
       const ok = Math.max(0, mine.length - expired - soon);
+      const total = mine.length || 0;
+      const healthy = total ? Math.round((ok / total) * 100) : 100;
       const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
-      set('dash-batches', String(mine.length));
-      set('dash-expired', String(expired));
-      set('dash-soon', String(soon));
-      set('dash-ok', String(ok));
-      const healthy = mine.length ? Math.round((ok / mine.length) * 100) : 100;
-      const progress = document.getElementById('dash-stock-progress');
-      if (progress) progress.style.width = `${healthy}%`;
-      const badge = document.getElementById('dash-stock-badge');
-      if (badge) { badge.textContent = expired ? 'Ação necessária' : soon ? 'Atenção' : 'Em dia'; badge.className = `badge ${expired ? 'b-red' : soon ? 'b-yellow' : 'b-green'}`; }
+      set('ref-user-name', state.actor || 'usuário');
+      set('ref-user-meta', `${roleCfg().label} • Loja: ${state.storeName || state.storeCode}`);
+      const month = currentMonthPrefix();
+      const received = mine.filter(b => String(b.createdAt || '').startsWith(month)).reduce((sum,b) => sum + (Number(b.qty)||0) * (Number(b.price)||0),0);
+      const wasted = (state.movements || []).filter(x => x.type === 'DESCARTE' && x.store === state.storeCode && String(x.ts || '').startsWith(month)).reduce((sum,x) => sum + (Number(x.value)||0),0);
+      const kpiRec = state.kpis?.[`${state.storeCode}:${month}`] || {pillars:{}};
+      const kpiCalc = computeKpisStrict(kpiRec.pillars || {});
+      set('ref-received', money(received));
+      set('ref-waste', money(wasted));
+      set('ref-kpi', `${kpiCalc.final}%`);
+      set('ref-received-note', `${mine.length} lote(s) monitorado(s)`);
+      set('ref-waste-note', `${(state.movements || []).filter(x => x.type === 'DESCARTE' && x.store === state.storeCode && String(x.ts || '').startsWith(month)).length} lançamento(s)`);
+      set('ref-stock-percent', `${healthy}%`);
+      set('ref-stock-ok', String(ok));
+      set('ref-stock-attention', String(soon));
+      set('ref-stock-critical', String(expired));
+      const donut = document.getElementById('ref-stock-donut');
+      if (donut) donut.style.background = `conic-gradient(#20d782 0 ${total ? (ok/total*100) : 100}%, #f4bd30 ${total ? (ok/total*100) : 100}% ${total ? ((ok+soon)/total*100) : 100}%, #f04444 ${total ? ((ok+soon)/total*100) : 100}% 100%)`;
       const recent = document.getElementById('dash-recent-activity');
       if (recent) {
         const items = (state.auditLog || []).filter(a => !a.store || a.store === state.storeCode).slice(0, 5);
-        recent.innerHTML = items.map(a => `<div class="recent-row"><span class="recent-dot"></span><div><strong>${escapeWasteText(a.detail || a.type || 'Atividade registrada')}</strong><small>${escapeWasteText(a.actor || 'Sistema')} • ${new Date(a.ts).toLocaleString('pt-BR')}</small></div></div>`).join('') || '<div class="sub">Nenhuma atividade registrada nesta unidade.</div>';
+        recent.innerHTML = items.map(a => `<div class="recent-row"><span class="recent-dot"></span><div><strong>${escapeWasteText(a.detail || a.type || 'Atividade registrada')}</strong><small>${escapeWasteText(a.actor || 'Sistema')} • ${new Date(a.ts).toLocaleString('pt-BR')}</small></div></div>`).join('') || '<div class="reference-empty">Nenhuma atividade registrada nesta unidade.</div>';
+      }
+      const access = document.getElementById('ref-access-requests');
+      if (access) {
+        const requests = Array.isArray(state.accessRequests) ? state.accessRequests.filter(x => x.store_code === state.storeCode || x.store === state.storeCode).slice(0,4) : [];
+        access.innerHTML = requests.length ? requests.map(x => `<div class="recent-row"><span class="recent-dot"></span><div><strong>${escapeWasteText(x.name || x.email || 'Solicitação')}</strong><small>${escapeWasteText(x.role || 'Acesso')} • ${escapeWasteText(x.status || 'Pendente')}</small></div></div>`).join('') : '<div class="reference-empty">Consulte a área Administração para gerenciar convites e solicitações de acesso.</div>';
+      }
+      const chart = document.getElementById('ref-performance-chart');
+      if (chart) {
+        const days = Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return d;});
+        const values = days.map(d=>{const key=d.toISOString().slice(0,10);const rows=(state.movements||[]).filter(x=>x.store===state.storeCode&&String(x.ts||'').slice(0,10)===key);return {label:['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.getDay()],receive:rows.filter(x=>x.type==='ENTRADA').reduce((s,x)=>s+(Number(x.qty)||0),0),waste:rows.filter(x=>x.type==='DESCARTE').reduce((s,x)=>s+(Number(x.qty)||0),0)};});
+        const max=Math.max(1,...values.flatMap(x=>[x.receive,x.waste]));
+        chart.innerHTML=values.map(x=>`<div class="chart-day"><div class="chart-bars"><span class="chart-bar receive" style="height:${Math.max(3,x.receive/max*100)}%"></span><span class="chart-bar waste" style="height:${Math.max(3,x.waste/max*100)}%"></span></div><small>${x.label}</small></div>`).join('');
       }
     }
 
