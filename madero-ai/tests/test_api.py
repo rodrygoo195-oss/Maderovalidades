@@ -17,6 +17,15 @@ def valid_image_base64():
     return base64.b64encode(buffer.getvalue()).decode()
 
 
+class FakeEngine:
+    def read(self, image):
+        return [
+            {"text": "HAMBURGUER ARTESANAL", "confidence": 0.99},
+            {"text": "LOTE ABC123", "confidence": 0.98},
+            {"text": "VALIDADE 25/12/2027", "confidence": 0.99},
+        ]
+
+
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app)
@@ -44,6 +53,18 @@ class ApiTests(unittest.TestCase):
                 headers={"X-Madero-AI-Key": "wrong-secret"},
             )
         self.assertEqual(response.status_code, 401)
+
+    def test_read_returns_structured_result_with_mocked_ocr_engine(self):
+        with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
+            with patch.object(main, "get_engine", return_value=FakeEngine()):
+                response = self.client.post(
+                    "/v1/read-label",
+                    json=self.payload,
+                    headers={"X-Madero-AI-Key": "expected-secret"},
+                )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["expiry_date"], "2027-12-25")
+        self.assertTrue(response.json()["requires_human_confirmation"])
 
     def test_read_rejects_invalid_image_before_model_load(self):
         payload = {**self.payload, "image_base64": "a" * 64}
