@@ -35,7 +35,7 @@ Construir uma inteligência operacional própria para apoiar as unidades Madero 
 - [x] Edge Function Supabase `madero-ai-tools` implantada com `verify_jwt=true`.
 - [x] RLS e privilégio SELECT somente para leitura de lotes da unidade autorizada; nenhum privilégio de INSERT/UPDATE/DELETE concedido.
 - [ ] Testes de autorização e isolamento por unidade com contas de teste reais.
-- [ ] Conectar a interface do app ao gateway com a sessão autenticada.
+- [x] Conectar a interface do app ao gateway com a sessão autenticada (aba Madero AI; chamadas via sessão Supabase; quatro ferramentas somente leitura).
 - [ ] Ligar desperdício à tabela operacional correta após confirmar seu schema e permissões.
 - [ ] Respostas padronizadas com fatos, cálculos, fontes e incertezas.
 - [ ] Interface de aprovação humana.
