@@ -17,6 +17,13 @@ const validIsoDate = (value: unknown): value is string => {
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const finiteNonNegative = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const round = (value: number) => Math.round((value + Number.EPSILON) * 10000) / 10000;
+const saoPauloDate = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
 
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -52,7 +59,7 @@ Deno.serve(async (request: Request) => {
     switch (intent) {
       case "expiry.classify": {
         if (!validIsoDate(raw.expiry_date)) return reply(422, { error: "expiry_date deve estar no formato YYYY-MM-DD." });
-        const asOf = raw.as_of === undefined ? new Date().toISOString().slice(0, 10) : raw.as_of;
+        const asOf = raw.as_of === undefined ? saoPauloDate() : raw.as_of;
         if (!validIsoDate(asOf)) return reply(422, { error: "as_of deve estar no formato YYYY-MM-DD." });
         const days = Math.round((Date.parse(raw.expiry_date + "T00:00:00Z") - Date.parse(asOf + "T00:00:00Z")) / 86400000);
         const status = days < 0 ? "expired" : days <= 3 ? "critical_0_3_days" : days <= 7 ? "warning_4_7_days" : days <= 30 ? "attention_8_30_days" : "safe_over_30_days";
@@ -60,7 +67,7 @@ Deno.serve(async (request: Request) => {
       }
       case "inventory.find_duplicate": {
         if (typeof raw.product !== "string" || !raw.product.trim() || typeof raw.lot !== "string" || !raw.lot.trim()) return reply(422, { error: "Informe produto e lote." });
-        const { data, error, count } = await supabase.from("batches").select("prod, lot, exp, qty, unit, sector", { count: "exact" }).eq("store_code", storeCode).limit(1500);
+        const { data, error, count } = await supabase.from("batches").select("prod, lot, exp, qty, unit, sector", { count: "exact" }).eq("store_code", storeCode).order("exp", { ascending: true }).limit(1500);
         if (error) return reply(503, { error: "Não foi possível consultar os lotes autorizados da unidade." });
         const catalog = data ?? [];
         const targetProduct = normalize(raw.product);
