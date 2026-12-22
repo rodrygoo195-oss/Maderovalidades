@@ -66,6 +66,26 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json()["expiry_date"], "2027-12-25")
         self.assertTrue(response.json()["requires_human_confirmation"])
 
+    def test_read_checks_existing_store_catalog_for_possible_duplicate(self):
+        payload = {
+            **self.payload,
+            "existing_products": [
+                {"product": "HAMBURGUER ARTESANAL", "lot": "ABC123", "expiry_date": "2027-12-25"}
+            ],
+        }
+        with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
+            with patch.object(main, "get_engine", return_value=FakeEngine()):
+                response = self.client.post(
+                    "/v1/read-label",
+                    json=payload,
+                    headers={"X-Madero-AI-Key": "expected-secret"},
+                )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["agents"]["stock"]["duplicate_risk"], "possible_duplicate")
+        self.assertEqual(response.json()["agents"]["stock"]["catalog_items_checked"], 1)
+        self.assertEqual(response.json()["agents"]["expiry"]["urgency"], "ok_over_30_days")
+        self.assertTrue(response.json()["requires_human_confirmation"])
+
     def test_read_rejects_invalid_image_before_model_load(self):
         payload = {**self.payload, "image_base64": "a" * 64}
         with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
