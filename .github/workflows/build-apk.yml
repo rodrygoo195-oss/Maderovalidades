@@ -26,10 +26,8 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Instalar ImageMagick
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
+      - name: Verificar ImageMagick pré-instalado
+        run: convert -version
 
       - name: Gerar ícones PWA e preparar pasta www
         run: |
