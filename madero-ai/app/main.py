@@ -18,6 +18,7 @@ class ReadLabelRequest(BaseModel):
     enhanced_image_base64: str | None = Field(default=None, max_length=17_000_000)
     mime_type: str = Field(default="image/jpeg")
     store_code: str = Field(min_length=1, max_length=12)
+    existing_products: list[dict[str, str]] = Field(default_factory=list, max_length=150)
 
 
 @lru_cache(maxsize=1)
@@ -47,7 +48,7 @@ def read_label(
         decode_image(payload.image_base64, payload.mime_type)
         if payload.enhanced_image_base64:
             decode_image(payload.enhanced_image_base64, payload.mime_type)
-        result = analyse_image(payload.image_base64, payload.mime_type, get_engine(), payload.enhanced_image_base64)
+        result = analyse_image(payload.image_base64, payload.mime_type, get_engine(), payload.enhanced_image_base64, payload.existing_products)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
