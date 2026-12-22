@@ -2576,7 +2576,7 @@
         if (confidence < 85) st.textContent += ' Atenção: revise manualmente cada informação.';
       } catch (err) {
         const agentBox = document.getElementById('labelAiAgents');
-        if (agentBox) agentBox.textContent = 'Os quatro agentes não concluíram a análise. Nenhum dado foi confirmado. Tente novamente ou preencha manualmente.';
+        if (agentBox) agentBox.textContent = 'Os módulos de leitura, conferência, estoque e validade não concluíram a análise. Nenhum dado foi confirmado. Tente novamente ou preencha manualmente.';
         st.textContent = `Falha na leitura: ${err.message || 'erro inesperado'}. Tente outra foto ou preencha manualmente.`;
       } finally { btn.disabled = false; event.target.value = ''; }
     }
