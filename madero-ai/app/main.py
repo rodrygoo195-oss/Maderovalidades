@@ -43,7 +43,7 @@ def read_label(
     if not __import__("hmac").compare_digest(x_madero_ai_key, expected):
         raise HTTPException(status_code=401, detail="Não autorizado.")
     try:
-        result = analyse_image(payload.image_base64, payload.mime_type, get_engine())
+        result = analyse_image(payload.image_base64, payload.mime_type, get_engine(), payload.enhanced_image_base64)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
