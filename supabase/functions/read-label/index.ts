@@ -45,6 +45,15 @@ Deno.serve(async (request: Request) => {
   const image = String(payload.image_base64 || "");
   const enhancedImage = String(payload.enhanced_image_base64 || "");
   const mime = String(payload.mime_type || "image/jpeg").toLowerCase();
+  const suppliedCatalog = Array.isArray(payload.existing_products) ? payload.existing_products : [];
+  if (suppliedCatalog.length > 150 || suppliedCatalog.some((item) => !item || typeof item !== "object" || Array.isArray(item))) {
+    return json(422, { error: "Catálogo de conferência inválido." });
+  }
+  const existingProducts = suppliedCatalog.map((item) => ({
+    product: String(item.product || "").slice(0, 120),
+    lot: String(item.lot || "").slice(0, 80),
+    expiry_date: String(item.expiry_date || "").slice(0, 10),
+  }));
   if (!storeCode || storeCode.length > 12 || !image || image.length > 17_000_000 || enhancedImage.length > 17_000_000) {
     return json(422, { error: "Dados da imagem ou unidade inválidos." });
   }
@@ -72,6 +81,7 @@ Deno.serve(async (request: Request) => {
         enhanced_image_base64: enhancedImage || null,
         mime_type: mime,
         store_code: storeCode,
+        existing_products: existingProducts,
       }),
       signal: AbortSignal.timeout(55_000),
     });
