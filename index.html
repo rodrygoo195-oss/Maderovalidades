@@ -369,6 +369,61 @@
       .topbar{top:54px}
     }
 
+
+    /* REFINAMENTO VISUAL — painel limpo, sem fotos decorativas */
+    .reference-welcome{padding-bottom:24px}
+    .welcome-avatar{font-family:Georgia,serif;font-size:19px!important;font-weight:800;letter-spacing:-1px;background:linear-gradient(145deg,#d8ad58,#8e6425);border:1px solid #e4bd70;color:#100d07;box-shadow:0 5px 18px #0006}
+    .welcome-copy h2{font-weight:750;letter-spacing:-.6px}
+    .reference-kpi{border-color:rgba(214,164,67,.22);background:linear-gradient(145deg,#1c1a16 0%,#10100f 72%);transition:transform .18s ease,border-color .18s ease}
+    .reference-kpi:hover{transform:translateY(-2px);border-color:rgba(226,183,90,.58)}
+    .reference-kpi .ref-kpi-icon{color:#dfb65f}
+    .reference-main-grid,.reference-bottom-grid{gap:16px}
+    .reference-panel{border-color:rgba(214,164,67,.2);background:linear-gradient(145deg,#171613,#0d0d0c);box-shadow:0 10px 26px rgba(0,0,0,.24)}
+    .reference-panel-title{padding-bottom:11px;border-bottom:1px solid rgba(214,164,67,.15);margin-bottom:14px}
+    .reference-panel-title h3{font-size:16px;letter-spacing:-.2px}
+    .performance-chart{border-bottom-color:rgba(214,164,67,.2);border-radius:8px 8px 0 0}
+    .reference-list .recent-row{padding:13px 5px;border-top-color:rgba(214,164,67,.12)}
+    .reference-empty{padding:18px 8px;border:1px dashed rgba(214,164,67,.2);border-radius:9px;text-align:center;line-height:1.6}
+    .reference-footer{border-top-color:rgba(214,164,67,.3);margin-top:22px}
+    .sidebar-link{transition:background .18s ease,color .18s ease,transform .18s ease}
+    .sidebar-link:not(.active):hover{background:rgba(214,164,67,.1);border-color:rgba(214,164,67,.18);transform:translateX(2px)}
+    .topbar{box-shadow:0 8px 24px rgba(0,0,0,.16)}
+    .topbar .btn{min-height:38px}
+    .reference-sidebar{box-shadow:8px 0 28px rgba(0,0,0,.24)}
+    .reference-kpi strong{letter-spacing:-.6px}
+    .module-card{position:relative;overflow:hidden}
+    .module-card:after{content:"";position:absolute;right:-28px;top:-34px;width:90px;height:90px;border:1px solid rgba(214,164,67,.12);border-radius:50%;pointer-events:none}
+    .module-card:focus-visible,.sidebar-link:focus-visible,.btn:focus-visible{outline:2px solid #e4b75a;outline-offset:3px}
+    @media(min-width:1100px){
+      .container{padding:30px 34px 42px}
+      .reference-welcome{padding-bottom:28px}
+      .reference-kpis{gap:18px;margin-bottom:22px}
+      .reference-kpi{min-height:146px;padding-top:25px}
+      .reference-main-grid{grid-template-columns:minmax(0,1.75fr) minmax(320px,.9fr);gap:20px;margin-bottom:20px}
+      .reference-panel{padding:21px}
+    }
+    @media(max-width:760px){
+      .reference-welcome{align-items:flex-start;padding:12px 3px 18px}
+      .welcome-status{margin-left:auto;white-space:nowrap;padding-top:5px}
+      .reference-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+      .reference-kpi{min-height:108px;border-radius:11px}
+      .reference-panel{border-radius:11px}
+      .reference-panel-title{align-items:flex-start}
+      .reference-panel-title .sub{max-width:44%;text-align:right;font-size:9px}
+      .stock-visual-row{justify-content:space-evenly}
+      .reference-footer{gap:8px}
+      .sidebar-menu{padding:1px 2px 3px}
+      .sidebar-link.active{box-shadow:0 3px 10px #0008}
+    }
+    @media(max-width:380px){
+      .reference-kpi{padding-left:38px;padding-right:7px}
+      .reference-kpi .ref-kpi-icon{left:8px;font-size:19px}
+      .reference-kpi strong{font-size:15px}
+      .welcome-copy h2{font-size:16px}
+      .welcome-copy .sub{font-size:10px}
+      .reference-panel-title .sub{display:none}
+    }
+
   </style>
 </head>
 <body>
@@ -464,14 +519,14 @@
     <!-- TAB: DASHBOARD -->
     <section id="tab-home">
       <div class="reference-welcome">
-        <div class="welcome-avatar">●</div>
+        <div class="welcome-avatar">MC</div>
         <div class="welcome-copy"><div class="eyebrow">PAINEL DE CONTROLE OPERACIONAL</div><h2>Olá, <span id="ref-user-name">usuário</span></h2><div class="sub" id="ref-user-meta">Acompanhe os resultados e a operação da sua unidade.</div></div>
         <div class="welcome-status"><span class="online-dot"></span><span>Online</span></div>
       </div>
 
       <div class="reference-kpis">
         <article class="reference-kpi kpi-receive"><span class="ref-kpi-icon">⬡</span><div class="sub">Total Recebido (Mês)</div><strong id="ref-received">R$ 0,00</strong><small id="ref-received-note">Entradas registradas</small></article>
-        <article class="reference-kpi kpi-sales"><span class="ref-kpi-icon">🛒</span><div class="sub">Vendas (Mês)</div><strong id="ref-sales">—</strong><small>Fonte de vendas não conectada</small></article>
+        <article class="reference-kpi kpi-sales"><span class="ref-kpi-icon">▣</span><div class="sub">Vendas (Mês)</div><strong id="ref-sales">—</strong><small>Fonte de vendas não conectada</small></article>
         <article class="reference-kpi kpi-waste"><span class="ref-kpi-icon">▤</span><div class="sub">Desperdício (Mês)</div><strong id="ref-waste">R$ 0,00</strong><small id="ref-waste-note">Perdas registradas</small></article>
         <article class="reference-kpi kpi-score"><span class="ref-kpi-icon">▥</span><div class="sub">KPI Geral</div><strong id="ref-kpi">0%</strong><small>Resultado consolidado</small></article>
       </div>
