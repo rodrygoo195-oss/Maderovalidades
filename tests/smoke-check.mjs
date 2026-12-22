@@ -25,7 +25,16 @@ for (const icon of manifest.icons) {
   assert.ok(icon.src.endsWith('.png'), 'Manifest icon must be PNG');
   assert.match(workflow, /convert 1797820299183\.jpg/);
 }
-assert.match(sw, /madero-control-v23/);
+assert.match(sw, /madero-control-v24/);
+assert.match(html, /id="tab-home"/);
+assert.match(html, /id="tab-modules"/);
+assert.match(html, /id="tab-validity"/);
+assert.match(html, /Todos os módulos/);
+assert.match(html, /showTab\('waste'\)/);
+assert.match(html, /showTab\('inventory'\)/);
+assert.match(html, /function renderDashboard\(\)/);
+assert.match(html, /id="dash-recent-activity"/);
+assert.doesNotMatch(html, /id="nav-receive"|id="nav-inventory"|id="nav-admin"/);
 for (const asset of sw.match(/'\/Maderovalidades\/[^']+'/g) ?? []) {
   const path = asset.slice(1, -1).replace('/Maderovalidades/', '');
   if (path.endsWith('.png')) continue; // Created by the Android/PWA build workflow.
