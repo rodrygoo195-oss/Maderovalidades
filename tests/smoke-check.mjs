@@ -25,8 +25,15 @@ for (const icon of manifest.icons) {
   assert.ok(icon.src.endsWith('.png'), 'Manifest icon must be PNG');
   assert.match(workflow, /convert 1797820299183\.jpg/);
 }
-assert.match(sw, /madero-control-v25/);
+assert.match(sw, /madero-control-v26/);
 assert.match(html, /id="tab-home"/);
+assert.match(html, /class="reference-sidebar"/);
+assert.match(html, /class="reference-kpis"/);
+assert.match(html, /id="ref-performance-chart"/);
+assert.match(html, /id="ref-stock-donut"/);
+assert.match(html, /id="ref-access-requests"/);
+assert.match(html, /data-tab="receive"/);
+assert.match(html, /data-tab="validity"/);
 assert.match(html, /id="tab-modules"/);
 assert.match(html, /id="tab-validity"/);
 assert.match(html, /Todos os módulos/);
