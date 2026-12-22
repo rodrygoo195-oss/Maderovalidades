@@ -264,12 +264,12 @@
     <div class="topbar-inner">
       <div>
         <div class="row" style="justify-content:flex-start;gap:6px;">
-          <span class="store-title" id="hdr-store">Cambuí (0223)</span>
+          <span class="store-title" id="hdr-store">MADERO CONTROL</span>
           <span class="ver-pill" style="font-size:10px;">v22-CONVITES</span>
           <span id="hdr-lock-badge" class="badge b-yellow hidden">🔒 Mês fechado</span>
           <span id="hdr-net-badge" class="badge b-green" style="font-size:10px;">● Online</span>
         </div>
-        <div class="sub" id="hdr-actor">João Silva • Gerente</div>
+        <div class="sub" id="hdr-actor">Aguardando autenticação</div>
       </div>
       <button class="btn btn-ghost btn-sm" onclick="logoutShift()">Trocar turno</button>
     </div>
@@ -1065,8 +1065,8 @@
 
     function defaultState() {
       return {
-        schemaVersion: 20, sessionEntered: false, storeCode: '0223', storeName: 'Cambuí',
-        stores: { ...OFFICIAL_STORES }, actor: '', role: 'gerente', activeTab: 'home',
+        schemaVersion: 21, sessionEntered: false, storeCode: '', storeName: '',
+        stores: { ...OFFICIAL_STORES }, actor: '', role: '', activeTab: 'home',
         batches: [], inventoryLogs: [], cashClose: {}, kpis: {}, kpiLocks: {},
         movements: [], auditLog: [], activeSessions: {},
         auth: { initializedDefaults: false, customHashes: {}, personalHashes: {}, failedAttempts: 0, lockUntil: 0 },
@@ -1455,7 +1455,11 @@
         lockIcon.classList.remove('hidden');
         status.innerHTML = `<span style="color:#86efac;">● Unidade oficial (${hit.code})</span>`;
       } else {
-        nameInp.readOnly = false; nameInp.classList.remove('input-locked'); lockIcon.classList.add('hidden');
+        nameInp.value = '';
+        nameInp.readOnly = true;
+        nameInp.placeholder = 'Será preenchido após selecionar a loja';
+        nameInp.classList.remove('input-locked');
+        lockIcon.classList.add('hidden');
         status.textContent = '';
       }
     }
@@ -1480,7 +1484,7 @@
     function syncGate() {
       document.getElementById('entry-gate').classList.toggle('hidden', state.sessionEntered);
       document.getElementById('gate-code').value = ''; 
-      document.getElementById('gate-actor').value = state.actor || '';
+      document.getElementById('gate-actor').value = '';
       onGateCodeInput();
     }
 
@@ -2185,11 +2189,16 @@
       loadState();
       populateGateStores();
       if (sb) { const { data: gateStores } = await sb.from('stores').select('code,name').order('code'); if (gateStores) populateGateStores(gateStores); }
-      state.sessionEntered = false; // Nunca confiar em sessao local antiga/PIN.
+      const restoreStoreCode = state.sessionEntered ? String(state.storeCode || '').trim().toUpperCase() : '';
+      state.sessionEntered = false; // A sessão só será restaurada após validação no Supabase.
       syncGate(); applyRbac();
       if (sb) {
         const { data } = await sb.auth.getSession();
         if (data?.session?.user) {
+          if (restoreStoreCode && lookupStore(restoreStoreCode)) {
+            document.getElementById('gate-code').value = restoreStoreCode;
+            onGateCodeInput();
+          }
           try { await loadAuthorizedProfile(data.session.user); syncGate(); applyRbac(); renderAll(); showTab('home'); }
           catch (_) { await sb.auth.signOut(); state.sessionEntered = false; syncGate(); }
         }
