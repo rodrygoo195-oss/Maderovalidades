@@ -35,16 +35,29 @@ Deno.serve(async (request: Request) => {
   const { data: userData, error: userError } = await supabase.auth.getUser(token);
   if (userError || !userData.user) return json(401, { error: "Sessão inválida." });
 
-  let payload: Record<string, unknown>;
+  let parsedBody: unknown;
   try {
-    payload = await request.json();
+    parsedBody = await request.json();
   } catch {
     return json(400, { error: "Corpo JSON inválido." });
   }
-  const storeCode = String(payload.store_code || "").trim();
-  const image = String(payload.image_base64 || "");
-  const enhancedImage = String(payload.enhanced_image_base64 || "");
-  const mime = String(payload.mime_type || "image/jpeg").toLowerCase();
+  if (!parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
+    return json(400, { error: "O corpo da requisição deve ser um objeto JSON." });
+  }
+  const payload = parsedBody as Record<string, unknown>;
+  if (typeof payload.store_code !== "string" || typeof payload.image_base64 !== "string") {
+    return json(422, { error: "Código da unidade ou imagem inválidos." });
+  }
+  if (payload.enhanced_image_base64 !== undefined && payload.enhanced_image_base64 !== null && typeof payload.enhanced_image_base64 !== "string") {
+    return json(422, { error: "Imagem melhorada inválida." });
+  }
+  if (payload.existing_products !== undefined && !Array.isArray(payload.existing_products)) {
+    return json(422, { error: "Catálogo de conferência inválido." });
+  }
+  const storeCode = payload.store_code.trim();
+  const image = payload.image_base64;
+  const enhancedImage = typeof payload.enhanced_image_base64 === "string" ? payload.enhanced_image_base64 : "";
+  const mime = typeof payload.mime_type === "string" ? payload.mime_type.toLowerCase() : "image/jpeg";
   const suppliedCatalog = Array.isArray(payload.existing_products) ? payload.existing_products : [];
   if (suppliedCatalog.length > 150 || suppliedCatalog.some((item) => !item || typeof item !== "object" || Array.isArray(item))) {
     return json(422, { error: "Catálogo de conferência inválido." });
