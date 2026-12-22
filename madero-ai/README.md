@@ -4,6 +4,8 @@ Madero AI is a separately deployed, private inference service. The Android/PWA c
 
 ## Current behavior
 
+- Includes pure deterministic operational tools for expiry classification, exact product+lot duplicate checks, inventory count variance, and waste aggregation. These tools operate only on caller-supplied data; they do not query or write Supabase.
+
 - Accepts JPEG, PNG, or WEBP images (maximum 12 MB; maximum 24 MP).
 - Uses PaddleOCR 3.8.0 with the Portuguese recognition model.
 - Extracts only explicitly labelled expiry/manufacture dates and lot identifiers.
@@ -38,6 +40,10 @@ docker run --rm -p 8080:8080 -e MADERO_AI_API_KEY='replace-with-long-random-secr
 Request JSON fields: `image_base64`, optional `enhanced_image_base64`, `mime_type`, and `store_code`.
 
 The response matches the current Madero Control label-reader field contract (`product`, `lot`, `manufacture_date`, `expiry_date`, per-field confidence, and `agents`). Confidence is OCR confidence, not a proven probability of correctness. Date fields are only returned when an explicit label is detected and a single valid date is unambiguous.
+
+## Deterministic operations library
+
+`app/operations.py` provides validated, unit-testable calculations. The authenticated integration layer must supply unit-scoped data and enforce permissions before calling these functions. Results are advisory and never mutate inventory, waste, batches, or indicators.
 
 ## Test preparation
 
