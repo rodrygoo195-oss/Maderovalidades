@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from .label_reader import PaddleOCREngine, analyse_image
+from .label_reader import PaddleOCREngine, analyse_image, decode_image
 
 app = FastAPI(title="Madero AI", version="0.1.0", docs_url=None, redoc_url=None)
 
@@ -43,6 +43,10 @@ def read_label(
     if not __import__("hmac").compare_digest(x_madero_ai_key, expected):
         raise HTTPException(status_code=401, detail="Não autorizado.")
     try:
+        # Validate both uploads before loading/downloading the OCR model.
+        decode_image(payload.image_base64, payload.mime_type)
+        if payload.enhanced_image_base64:
+            decode_image(payload.enhanced_image_base64, payload.mime_type)
         result = analyse_image(payload.image_base64, payload.mime_type, get_engine(), payload.enhanced_image_base64)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
