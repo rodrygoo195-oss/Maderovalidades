@@ -23,17 +23,21 @@ Construir uma inteligência operacional própria para apoiar as unidades Madero 
 
 ## Fases de implementação
 
-### Fase 0 — Base segura (em andamento)
-- API privada e OCR conservador de etiquetas.
-- Proxy Supabase com autenticação e validação de unidade.
-- Testes automatizados, imagem limitada e tratamento de ambiguidades.
-- Ainda depende de hospedagem HTTPS, segredos e piloto com imagens reais autorizadas.
+### Fase 0 — Base segura (parcialmente concluída)
+- [x] API privada e OCR conservador de etiquetas.
+- [x] Proxy Supabase existente para OCR com autenticação e validação de unidade (ainda sem implantação/configuração de host e secrets).
+- [x] Testes automatizados, imagem limitada e tratamento de ambiguidades.
+- [ ] Hospedagem HTTPS, secrets e piloto com imagens reais autorizadas.
 
 ### Fase 1 — Núcleo sem LLM pago
 - [x] Catálogo de ferramentas tipadas e lista de ações permitidas (somente leitura; intenções exatas; sem SQL livre).
 - [x] Motor de regras determinísticas para validade, duplicidade, estoque e desperdício.
+- [x] Edge Function Supabase `madero-ai-tools` implantada com `verify_jwt=true`.
+- [x] RLS e privilégio SELECT somente para leitura de lotes da unidade autorizada; nenhum privilégio de INSERT/UPDATE/DELETE concedido.
+- [ ] Testes de autorização e isolamento por unidade com contas de teste reais.
+- [ ] Conectar a interface do app ao gateway com a sessão autenticada.
+- [ ] Ligar desperdício à tabela operacional correta após confirmar seu schema e permissões.
 - [ ] Respostas padronizadas com fatos, cálculos, fontes e incertezas.
-- [ ] Testes de autorização e isolamento por unidade no gateway Supabase; [x] testes locais de não gravação das ferramentas puras.
 - [ ] Interface de aprovação humana.
 
 ### Fase 2 — Assistente operacional
