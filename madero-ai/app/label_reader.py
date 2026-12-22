@@ -229,7 +229,7 @@ def _apply_context_agents(result: dict[str, Any], existing_products: list[dict[s
     product = _normalise_catalog_text(result.get("product"))
     lot = _normalise_catalog_text(result.get("lot"))
     catalog = existing_products or []
-    if not product or not catalog:
+    if not product or existing_products is None:
         stock.update({
             "duplicate_risk": "not_assessed",
             "stock_note": "Não foi possível comparar: produto não identificado ou catálogo indisponível.",
