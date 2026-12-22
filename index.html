@@ -2534,7 +2534,7 @@
       if (file.size > 12 * 1024 * 1024) { st.textContent = 'Imagem muito grande. Tire uma foto menor que 12 MB.'; event.target.value=''; return; }
       if (!sb || !state.sessionEntered) { st.textContent = 'Entre no sistema para usar a leitura de etiquetas.'; event.target.value=''; return; }
       prev.src = URL.createObjectURL(file); prev.classList.remove('hidden');
-      btn.disabled = true; st.textContent = 'Preparando imagem e analisando com IA visual de alta precisão...';
+      btn.disabled = true; st.textContent = 'Preparando imagem e executando leitura OCR assistida...';
       try {
         const variants = await makeLabelImageVariants(file);
         const existing_products = (state.batches || []).slice(0, 150).map(b => ({ product: b.prod || b.product || '', lot: b.lot || '', expiry_date: b.exp || b.expiry_date || '' }));
@@ -2560,13 +2560,12 @@
           const checks = Array.isArray(stock.suggested_checks) ? stock.suggested_checks : [];
           const conflicts = Array.isArray(a.label_verifier?.conflicts) ? a.label_verifier.conflicts : [];
           agentBox.textContent = [
-            'IA 1 — Leitura: concluída.',
-            `IA 2 — Conferência: ${conflicts.length ? conflicts.join('; ') : 'sem divergência apontada'}.`,
-            `IA 3 — Estoque: risco de duplicidade ${stock.duplicate_risk || 'indeterminado'}. ${stock.stock_note || ''}`,
-            checks.length ? `Conferências: ${checks.join('; ')}.` : '',
-            `IA 4 — Validade: ${expiry.urgency || 'indeterminado'}. ${expiry.expiry_note || ''} ${expiry.recommended_action || ''}`,
-            'Nenhum agente grava ou altera o estoque automaticamente. Confira a etiqueta e confirme o cadastro.'
-          ].filter(Boolean).join('\n');
+            'Leitura OCR: concluída.',
+            `Conferência dos campos: ${conflicts.length ? conflicts.join('; ') : 'nenhum conflito detectado pelo OCR'}.`,
+            'Consulta automática ao cadastro de estoque: ainda não executada.',
+            'Classificação de urgência da validade: depende da confirmação da data na embalagem.',
+            'A leitura não altera estoque nem grava lotes. Confira todos os dados antes de salvar.'
+          ].join('\\n');
         }
         const warnings = [];
         if (data?.expiry_date && Number(data.expiry_confidence || 0) < 0.90) warnings.push('validade identificada com baixa segurança e não preenchida');
