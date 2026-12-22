@@ -159,7 +159,8 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
     lot_candidates: list[tuple[str, float]] = []
     for line in lines:
         for match in LOT_PATTERN.finditer(line.text):
-            lot_candidates.append((match.group(1).strip(" .,:;"), line.confidence))
+            lot_value = match.group(1) or match.group(2)
+            lot_candidates.append((lot_value.strip(" .,:;"), line.confidence))
     lots = {value for value, _ in lot_candidates}
     lot = next(iter(lots)) if len(lots) == 1 else None
     lot_conf = min((score for value, score in lot_candidates if value == lot), default=0.0)
