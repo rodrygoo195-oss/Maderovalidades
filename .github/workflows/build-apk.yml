@@ -24,23 +24,19 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Preparar pasta www (sem mover do GitHub Pages)
+      - name: Gerar ícones PWA e preparar pasta www
         run: |
-          mkdir -p www
+          mkdir -p www resources
+          convert 1797820299183.jpg -resize 192x192 -gravity center -extent 192x192 icon-192.png
+          convert 1797820299183.jpg -resize 512x512 -gravity center -extent 512x512 icon-512.png
+          convert 1797820299183.jpg -resize 1024x1024 -gravity center -extent 1024x1024 resources/icon.png
           cp index.html www/
           [ -f manifest.json ] && cp manifest.json www/ || true
           [ -f sw.js ] && cp sw.js www/ || true
-          [ -f icon-192.png ] && cp icon-192.png www/ || true
-          [ -f icon-512.png ] && cp icon-512.png www/ || true
+          cp icon-192.png icon-512.png www/
 
-      - name: Preparar ícone de origem para o Capacitor Assets
-        run: |
-          mkdir -p resources
-          if [ -f icon-1024.png ]; then
-            cp icon-1024.png resources/icon.png
-          elif [ -f 1797785457335.jpg ]; then
-            cp 1797785457335.jpg resources/icon.png
-          fi
+      - name: Validar aplicação e recursos PWA
+        run: node tests/smoke-check.mjs
 
       - name: Instalar Capacitor e gerar projeto Android
         run: |
