@@ -77,15 +77,21 @@ def decode_image(image_base64: str, mime_type: str) -> Image.Image:
     if not raw or len(raw) > MAX_IMAGE_BYTES:
         raise ValueError("Imagem vazia ou maior que 12 MB.")
     try:
+        # Inspect dimensions before decoding pixels to avoid oversized-image memory spikes.
+        probe = Image.open(io.BytesIO(raw))
+        probe.verify()
         image = Image.open(io.BytesIO(raw))
-        image.verify()
-        image = Image.open(io.BytesIO(raw)).convert("RGB")
-    except (UnidentifiedImageError, OSError) as exc:
-        raise ValueError("Arquivo enviado não é uma imagem válida.") from exc
-    if image.width < 160 or image.height < 80:
-        raise ValueError("Imagem muito pequena para leitura confiável.")
-    if image.width * image.height > 24_000_000:
-        raise ValueError("Resolução acima do limite de segurança.")
+        width, height = image.size
+        if width < 160 or height < 80:
+            raise ValueError("Imagem muito pequena para leitura confiável.")
+        if width * height > 24_000_000:
+            raise ValueError("Resolução acima do limite de segurança.")
+        from PIL import ImageOps
+        image = ImageOps.exif_transpose(image).convert("RGB")
+    except ValueError:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("Arquivo enviado não é uma imagem válida ou excede os limites de segurança.") from exc
     return image
 
 
