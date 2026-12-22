@@ -1,18 +1,43 @@
 # Madero AI — foundation (0.1)
 
-Madero AI is a separately deployed, private inference service. The Android/PWA client must never receive model credentials. The current milestone implements a conservative OCR foundation for receiving labels; it does not replace the existing app workflow until the service is deployed, connected through an authenticated Supabase Edge Function, and validated against real Madero label photos.
+Madero AI is a separately deployed, private inference service plus a Supabase-hosted read-only operational tools gateway. The Android/PWA client must never receive model credentials. The OCR service still requires a separately provisioned HTTPS host and real-label pilot before production use.
 
 ## Current behavior
 
-- Includes pure deterministic operational tools for expiry classification, exact product+lot duplicate checks, inventory count variance, and waste aggregation. These tools operate only on caller-supplied data; they do not query or write Supabase.
+- Supabase Edge Function `madero-ai-tools` is deployed with JWT verification enabled.
+- The gateway exposes four exact, allowlisted read-only intents: expiry classification, duplicate lookup, inventory count comparison, and waste aggregation.
+- Duplicate lookup reads only `public.batches` rows for the authenticated user's authorized store; RLS enforces the same store scope.
+- `waste.summarize` currently summarizes records supplied by the caller; it is not yet connected to a waste table.
+- No tool writes or changes operational data. Unknown intents and invalid parameters are rejected.
+- The OCR service remains a separate PaddleOCR 3.8.0 service and has not yet been hosted or connected to the Android/PWA client.
 
-- Accepts JPEG, PNG, or WEBP images (maximum 12 MB; maximum 24 MP).
-- Uses PaddleOCR 3.8.0 with the Portuguese recognition model.
-- Extracts only explicitly labelled expiry/manufacture dates and lot identifiers.
-- Rejects invalid, conflicting, or ambiguous dates instead of guessing.
-- Always requires a person to confirm the original packaging before saving.
-- Never writes to inventory, batches, or operational tables.
-- Keeps model initialization lazy and OCR injectable for deterministic tests.
+## Invoke the Supabase tools gateway
+
+Call `POST https://xztmjetehmmdlqbggxtx.supabase.co/functions/v1/madero-ai-tools` with a signed-in user's Supabase JWT in the `Authorization: Bearer <user-jwt>` header and JSON body.
+
+Example expiry request:
+
+```json
+{
+  "store_code": "UNIT_CODE",
+  "intent": "expiry.classify",
+  "expiry_date": "2026-12-29"
+}
+```
+
+Allowed intents and required inputs:
+- `expiry.classify`: `expiry_date` (ISO YYYY-MM-DD), optional `as_of`.
+- `inventory.find_duplicate`: `product`, `lot`; searches the authorized unit's batches (up to 1,500 rows and reports whether the search was complete).
+- `inventory.compare_count`: non-negative numeric `expected`, `counted`.
+- `waste.summarize`: `records` array with `reason`, non-negative `quantity`, and `cost`; caller-supplied data only.
+
+Every request also requires `store_code` and an active authorized role (or active admin). JWT verification is enabled at the Edge Function platform layer and user identity is checked again inside the handler.
+
+## Deterministic operations library and OCR
+
+`app/operations.py` provides validated, unit-testable calculations. `app/tool_catalog.py` exposes the same strict allowlist of four read-only tools. The Supabase gateway is implemented in `supabase/functions/madero-ai-tools/index.ts`; its batch lookup uses RLS, never a service-role key.
+
+The separate OCR API `POST /v1/read-label` still requires `X-Madero-AI-Key`. It accepts JPEG, PNG, or WEBP images (maximum 12 MB; maximum 24 MP), uses PaddleOCR 3.8.0, rejects ambiguous dates, and requires human confirmation. Its existing `read-label` Supabase proxy still requires the OCR host and secrets `MADERO_AI_URL` and `MADERO_AI_API_KEY`.
 
 ## Local development
 
@@ -26,31 +51,14 @@ python -m unittest discover -s tests -v
 
 ## CPU container
 
-Build with `docker build -t madero-ai:0.1 ./madero-ai` from the repository root. Set `MADERO_AI_API_KEY` as a deployment secret and expose only HTTPS. The Docker image installs PaddlePaddle CPU 3.2.1 and PaddleOCR 3.8.0; first inference may download model weights and needs outbound access and persistent model cache for efficient restarts.
+Build with `docker build -t madero-ai:0.1 ./madero-ai` from the repository root. Set `MADERO_AI_API_KEY` as a deployment secret and expose only HTTPS. First inference may download model weights and needs outbound access and persistent model cache for efficient restarts.
 
-```bash
-docker run --rm -p 8080:8080 -e MADERO_AI_API_KEY='replace-with-long-random-secret' madero-ai:0.1
-```
+## Remaining production gates
 
-## API
+- Connect the app UI to `madero-ai-tools` using the signed-in user's session.
+- Add automated authenticated/unauthenticated and cross-unit integration tests with real test accounts.
+- Connect waste aggregation to the actual approved waste data schema after verifying its access rules.
+- Host the separate OCR service, configure its secrets, and deploy/verify the existing `read-label` proxy.
+- Validate OCR with real authorized Madero label photos and human review.
 
-- `GET /health`: liveness/configuration status; does not disclose secrets.
-- `POST /v1/read-label`: requires `X-Madero-AI-Key`.
-
-Request JSON fields: `image_base64`, optional `enhanced_image_base64`, `mime_type`, and `store_code`.
-
-The response matches the current Madero Control label-reader field contract (`product`, `lot`, `manufacture_date`, `expiry_date`, per-field confidence, and `agents`). Confidence is OCR confidence, not a proven probability of correctness. Date fields are only returned when an explicit label is detected and a single valid date is unambiguous.
-
-## Deterministic operations library
-
-`app/operations.py` provides validated, unit-testable calculations. `app/tool_catalog.py` exposes a strict allowlist of four read-only tools and exact intent identifiers; unknown intents abstain and arbitrary SQL/function names are not accepted. The authenticated integration layer must supply unit-scoped data and enforce permissions before calling these functions. Results are advisory and never mutate inventory, waste, batches, or indicators.
-
-## Test preparation
-
-See [TEST_PLAN.md](./TEST_PLAN.md) for the controlled pilot checklist, image matrix, security scenarios, acceptance criteria, and execution log template. The interface now displays the stock-catalog comparison and expiry classification returned by the API.
-
-## Production gates
-
-Do not connect the Android/PWA client directly to this service. The next integration step is a Supabase Edge Function that validates the caller's JWT and store permission, then proxies the request using server-side secrets. Deploying requires a separately provisioned HTTPS host, `MADERO_AI_API_KEY`, and `MADERO_AI_URL` Supabase secrets.
-
-Before real-world use, create a labelled test set of representative Madero packaging photos (clear, rotated, glare, low light, faded print, multiple dates, different date formats). Measure exact-match accuracy per field and false-positive rate. Do not auto-register lots based on OCR alone. The full Madero AI modules (inventory, waste, analytics, assistant, guardian) remain planned; they are not implemented by this OCR foundation.
+No paid API, service-role key, or operational write path is used by the new gateway.
