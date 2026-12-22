@@ -167,6 +167,21 @@ class LabelReaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             decode_image(encoded, "image/jpeg")
 
+    def test_rejects_oversized_image_before_pixel_decode(self):
+        image = Image.new("RGB", (5000, 5000), "white")
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG")
+        encoded = base64.b64encode(buffer.getvalue()).decode()
+        with self.assertRaisesRegex(ValueError, "Resolução acima"):
+            decode_image(encoded, "image/jpeg")
+
+    def test_short_lot_label_requires_separator_to_avoid_false_positive(self):
+        result = extract_fields([
+            {"text": "LIMPEZA 123", "confidence": 0.99},
+            {"text": "L: ABC123", "confidence": 0.99},
+        ])
+        self.assertEqual(result["lot"], "ABC123")
+
     def test_accepts_valid_image(self):
         image = Image.new("RGB", (640, 480), "white")
         buffer = io.BytesIO()
