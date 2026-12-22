@@ -86,6 +86,54 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json()["agents"]["expiry"]["urgency"], "ok_over_30_days")
         self.assertTrue(response.json()["requires_human_confirmation"])
 
+    def test_read_rejects_catalog_larger_than_limit(self):
+        payload = {
+            **self.payload,
+            "existing_products": [{"product": "P", "lot": "L", "expiry_date": "2027-12-25"}] * 151,
+        }
+        with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
+            response = self.client.post(
+                "/v1/read-label",
+                json=payload,
+                headers={"X-Madero-AI-Key": "expected-secret"},
+            )
+        self.assertEqual(response.status_code, 422)
+
+    def test_read_rejects_unsupported_image_mime_type(self):
+        payload = {**self.payload, "mime_type": "image/svg+xml"}
+        with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
+            response = self.client.post(
+                "/v1/read-label",
+                json=payload,
+                headers={"X-Madero-AI-Key": "expected-secret"},
+            )
+        self.assertEqual(response.status_code, 422)
+
+    def test_read_rejects_invalid_enhanced_image_before_model_load(self):
+        payload = {**self.payload, "enhanced_image_base64": "invalid-base64-content"}
+        with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
+            response = self.client.post(
+                "/v1/read-label",
+                json=payload,
+                headers={"X-Madero-AI-Key": "expected-secret"},
+            )
+        self.assertEqual(response.status_code, 422)
+
+    def test_read_returns_all_expected_agent_sections(self):
+        with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
+            with patch.object(main, "get_engine", return_value=FakeEngine()):
+                response = self.client.post(
+                    "/v1/read-label",
+                    json=self.payload,
+                    headers={"X-Madero-AI-Key": "expected-secret"},
+                )
+        body = response.json()
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("stock", body["agents"])
+        self.assertIn("expiry", body["agents"])
+        self.assertIn("label_verifier", body["agents"])
+        self.assertTrue(body["requires_human_confirmation"])
+
     def test_read_rejects_invalid_image_before_model_load(self):
         payload = {**self.payload, "image_base64": "a" * 64}
         with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
