@@ -18,7 +18,7 @@ from PIL import Image, UnidentifiedImageError
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
 DATE_PATTERN = re.compile(r"(?<!\d)(\d{2}[./-]\d{2}[./-]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)")
-LOT_PATTERN = re.compile(r"\b(?:LOTE|LOT|L)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9./_-]{2,})\b", re.I)
+LOT_PATTERN = re.compile(r"\b(?:LOTE|LOT)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9./_-]{2,})\b|\bL\s*[:#]\s*([A-Z0-9][A-Z0-9./_-]{2,})\b", re.I)
 DATE_LABEL_PATTERN = re.compile(r"\b(?:VALIDADE|VENC(?:IMENTO)?|VAL\.?|EXP(?:IRY|\.)?)\b", re.I)
 MFG_LABEL_PATTERN = re.compile(r"\b(?:FABRICA(?:C|Ç)(?:A|Ã)O|FAB\.?|MFG|PRODU(?:C|Ç)(?:A|Ã)O)\b", re.I)
 NOISE_PATTERN = re.compile(r"\b(?:VALIDADE|VENCIMENTO|FABRICA|LOTE|LOT|PESO|PESO LIQ|CNPJ|SIF|ANVISA|CONSERVAR|TEMPERATURA|INGREDIENTES)\b", re.I)
