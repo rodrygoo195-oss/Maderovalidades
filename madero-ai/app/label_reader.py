@@ -115,8 +115,15 @@ def _extract_labelled_date(lines: list[OCRLine], label_pattern: re.Pattern[str])
         score = line.confidence
         # Read the next line only when the label line itself has no date.
         if not DATE_PATTERN.search(text) and index + 1 < len(lines):
-            text += " " + lines[index + 1].text
-            score = min(score, lines[index + 1].confidence)
+            next_text = lines[index + 1].text
+            # Never borrow a date from the next field (e.g. VALIDADE followed by FABRICAÇÃO).
+            has_other_date_label = (
+                DATE_LABEL_PATTERN.search(next_text) is not None
+                or MFG_LABEL_PATTERN.search(next_text) is not None
+            )
+            if not has_other_date_label:
+                text += " " + next_text
+                score = min(score, lines[index + 1].confidence)
         raw_dates = DATE_PATTERN.findall(text)
         for raw in raw_dates:
             normalised = _normalise_date(raw)
