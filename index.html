@@ -1548,10 +1548,7 @@
       document.getElementById('btn-reset-role-pin').classList.add('hidden');
       document.getElementById('btn-restore-defaults').classList.toggle('hidden', !isAdmin);
       document.getElementById('btn-lock-kpi').classList.toggle('hidden', !canPin);
-      document.getElementById('nav-kpis').classList.toggle('hidden', !cfg.kpis);
-      document.getElementById('nav-receive').classList.toggle('hidden', !cfg.batches);
-      document.getElementById('nav-cash').classList.toggle('hidden', !cfg.cash);
-      document.getElementById('nav-admin').classList.toggle('hidden', !isAdmin);
+      document.getElementById('module-admin')?.classList.toggle('hidden', !isAdmin);
       document.getElementById('cash-value-input').disabled = !cfg.cash;
       document.getElementById('btn-save-cash').disabled = !cfg.cash;
     }
