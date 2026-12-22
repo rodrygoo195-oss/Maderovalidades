@@ -1,0 +1,87 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (request.method !== "POST") return json(405, { error: "Método não permitido." });
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const aiUrl = Deno.env.get("MADERO_AI_URL");
+  const aiKey = Deno.env.get("MADERO_AI_API_KEY");
+  if (!supabaseUrl || !anonKey || !aiUrl || !aiKey) {
+    return json(503, { error: "Serviço Madero AI ainda não configurado." });
+  }
+
+  const authorization = request.headers.get("Authorization") || "";
+  const token = authorization.replace(/^Bearer\s+/i, "");
+  if (!token || token === authorization) return json(401, { error: "Autenticação necessária." });
+
+  const supabase = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userData, error: userError } = await supabase.auth.getUser(token);
+  if (userError || !userData.user) return json(401, { error: "Sessão inválida." });
+
+  let payload: Record<string, unknown>;
+  try {
+    payload = await request.json();
+  } catch {
+    return json(400, { error: "Corpo JSON inválido." });
+  }
+  const storeCode = String(payload.store_code || "").trim();
+  const image = String(payload.image_base64 || "");
+  const mime = String(payload.mime_type || "image/jpeg").toLowerCase();
+  if (!storeCode || storeCode.length > 12 || !image || image.length > 17_000_000) {
+    return json(422, { error: "Dados da imagem ou unidade inválidos." });
+  }
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+    return json(422, { error: "Formato de imagem não suportado." });
+  }
+
+  const { data: isAdmin, error: adminError } = await supabase.rpc("mc_is_active_admin");
+  if (adminError) return json(503, { error: "Não foi possível validar as permissões." });
+  if (!isAdmin) {
+    const { data: hasStoreRole, error: roleError } = await supabase.rpc("mc_has_active_store_role", {
+      p_store_code: storeCode,
+      p_roles: ["coordenador", "gerente", "gestor", "go"],
+    });
+    if (roleError) return json(503, { error: "Não foi possível validar o acesso à unidade." });
+    if (!hasStoreRole) return json(403, { error: "Você não possui acesso autorizado a esta unidade." });
+  }
+
+  try {
+    const response = await fetch(new URL("/v1/read-label", aiUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Madero-AI-Key": aiKey },
+      body: JSON.stringify({
+        image_base64: image,
+        enhanced_image_base64: payload.enhanced_image_base64 || null,
+        mime_type: mime,
+        store_code: storeCode,
+      }),
+      signal: AbortSignal.timeout(55_000),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return json(response.status === 422 ? 422 : 503, {
+        error: typeof result.detail === "string" ? result.detail : "A leitura está temporariamente indisponível.",
+      });
+    }
+    return json(200, result);
+  } catch {
+    return json(503, { error: "Madero AI indisponível no momento. Nenhum dado foi salvo." });
+  }
+});
