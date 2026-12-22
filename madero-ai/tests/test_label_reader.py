@@ -104,6 +104,13 @@ class LabelReaderTests(unittest.TestCase):
         self.assertEqual(result["agents"]["stock"]["duplicate_risk"], "not_assessed")
         self.assertEqual(result["agents"]["expiry"]["urgency"], "requires_date_confirmation")
 
+    def test_context_agent_distinguishes_empty_catalog_from_missing_catalog(self):
+        from app.label_reader import _apply_context_agents
+        result = {"product": "HAMBURGUER ARTESANAL", "lot": "ABC123", "expiry_date": None, "agents": {}}
+        _apply_context_agents(result, [])
+        self.assertEqual(result["agents"]["stock"]["duplicate_risk"], "no_match_found")
+        self.assertEqual(result["agents"]["stock"]["catalog_items_checked"], 0)
+
     def test_context_agent_classifies_expired_and_critical_dates(self):
         from datetime import date as RealDate
         from unittest.mock import patch
