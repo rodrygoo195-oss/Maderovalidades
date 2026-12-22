@@ -30,11 +30,11 @@ Construir uma inteligência operacional própria para apoiar as unidades Madero 
 - Ainda depende de hospedagem HTTPS, segredos e piloto com imagens reais autorizadas.
 
 ### Fase 1 — Núcleo sem LLM pago
-- Catálogo de ferramentas tipadas e lista de ações permitidas.
-- Motor de regras determinísticas para validade, duplicidade, estoque e desperdício.
-- Respostas padronizadas com fatos, cálculos, fontes e incertezas.
-- Testes de autorização, isolamento por unidade e não gravação.
-- Interface de aprovação humana.
+- [x] Catálogo de ferramentas tipadas e lista de ações permitidas (somente leitura; intenções exatas; sem SQL livre).
+- [x] Motor de regras determinísticas para validade, duplicidade, estoque e desperdício.
+- [ ] Respostas padronizadas com fatos, cálculos, fontes e incertezas.
+- [ ] Testes de autorização e isolamento por unidade no gateway Supabase; [x] testes locais de não gravação das ferramentas puras.
+- [ ] Interface de aprovação humana.
 
 ### Fase 2 — Assistente operacional
 - Consultas em linguagem natural convertidas em intenções estruturadas.
