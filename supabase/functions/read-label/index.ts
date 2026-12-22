@@ -43,8 +43,9 @@ Deno.serve(async (request: Request) => {
   }
   const storeCode = String(payload.store_code || "").trim();
   const image = String(payload.image_base64 || "");
+  const enhancedImage = String(payload.enhanced_image_base64 || "");
   const mime = String(payload.mime_type || "image/jpeg").toLowerCase();
-  if (!storeCode || storeCode.length > 12 || !image || image.length > 17_000_000) {
+  if (!storeCode || storeCode.length > 12 || !image || image.length > 17_000_000 || enhancedImage.length > 17_000_000) {
     return json(422, { error: "Dados da imagem ou unidade inválidos." });
   }
   if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
@@ -68,7 +69,7 @@ Deno.serve(async (request: Request) => {
       headers: { "Content-Type": "application/json", "X-Madero-AI-Key": aiKey },
       body: JSON.stringify({
         image_base64: image,
-        enhanced_image_base64: payload.enhanced_image_base64 || null,
+        enhanced_image_base64: enhancedImage || null,
         mime_type: mime,
         store_code: storeCode,
       }),
