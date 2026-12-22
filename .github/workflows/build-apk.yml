@@ -26,15 +26,21 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Verificar ImageMagick pré-instalado
-        run: convert -version
+      - name: Instalar dependências Node
+        run: npm install
 
       - name: Gerar ícones PWA e preparar pasta www
         run: |
           mkdir -p www resources
-          convert 1797820299183.jpg -resize 192x192 -gravity center -extent 192x192 icon-192.png
-          convert 1797820299183.jpg -resize 512x512 -gravity center -extent 512x512 icon-512.png
-          convert 1797820299183.jpg -resize 1024x1024 -gravity center -extent 1024x1024 resources/icon.png
+          node <<'NODE'
+          const sharp = require('sharp');
+          const input = '1797820299183.jpg';
+          (async () => {
+            await sharp(input).resize(192, 192, { fit: 'cover' }).png().toFile('icon-192.png');
+            await sharp(input).resize(512, 512, { fit: 'cover' }).png().toFile('icon-512.png');
+            await sharp(input).resize(1024, 1024, { fit: 'cover' }).png().toFile('resources/icon.png');
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
           cp index.html www/
           [ -f manifest.json ] && cp manifest.json www/ || true
           [ -f sw.js ] && cp sw.js www/ || true
@@ -45,7 +51,6 @@ jobs:
 
       - name: Instalar Capacitor e gerar projeto Android
         run: |
-          npm install
           npx cap add android || true
           npx cap sync android
           if [ -f resources/icon.png ]; then
