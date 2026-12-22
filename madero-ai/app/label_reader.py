@@ -201,14 +201,97 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+
+def _normalise_catalog_text(value: Any) -> str:
+    return re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
+
+
+def _apply_context_agents(result: dict[str, Any], existing_products: list[dict[str, str]] | None) -> None:
+    """Add deterministic stock-catalog and expiry checks; never writes operational data."""
+    agents = result.setdefault("agents", {})
+    stock = agents.setdefault("stock", {})
+    expiry = agents.setdefault("expiry", {})
+
+    product = _normalise_catalog_text(result.get("product"))
+    lot = _normalise_catalog_text(result.get("lot"))
+    catalog = existing_products or []
+    if not product or not catalog:
+        stock.update({
+            "duplicate_risk": "not_assessed",
+            "stock_note": "Não foi possível comparar: produto não identificado ou catálogo indisponível.",
+            "suggested_checks": ["Conferir produto e lote manualmente no estoque da unidade."],
+        })
+    else:
+        matches = []
+        for item in catalog[:150]:
+            known_product = _normalise_catalog_text(item.get("product"))
+            known_lot = _normalise_catalog_text(item.get("lot"))
+            known_expiry = str(item.get("expiry_date") or "").strip()
+            same_product = product == known_product
+            same_lot = bool(lot and known_lot and lot == known_lot)
+            same_expiry = bool(result.get("expiry_date") and known_expiry == result["expiry_date"])
+            if same_product and (same_lot or same_expiry):
+                matches.append(item)
+        if matches:
+            risk = "possible_duplicate"
+            note = "Produto já aparece no catálogo com lote ou validade coincidente; confira antes de cadastrar."
+        else:
+            risk = "no_match_found"
+            note = "Nenhuma correspondência exata de produto com lote/validade foi encontrada no catálogo enviado."
+        stock.update({
+            "duplicate_risk": risk,
+            "stock_note": note,
+            "suggested_checks": ["Confirmar se o lote já está cadastrado antes de criar novo registro."],
+            "catalog_items_checked": min(len(catalog), 150),
+        })
+
+    expiry_date = result.get("expiry_date")
+    if not expiry_date:
+        expiry.update({
+            "urgency": "requires_date_confirmation",
+            "days_remaining": None,
+            "expiry_note": "A validade não foi identificada com segurança.",
+            "recommended_action": "Confira a data na embalagem original.",
+        })
+        return
+    try:
+        days = (date.fromisoformat(expiry_date) - date.today()).days
+    except (TypeError, ValueError):
+        expiry.update({
+            "urgency": "requires_date_confirmation",
+            "days_remaining": None,
+            "expiry_note": "A data reconhecida não pôde ser validada.",
+            "recommended_action": "Confira a data na embalagem original.",
+        })
+        return
+    if days < 0:
+        urgency, action = "expired", "Segregar o lote e seguir o procedimento da unidade."
+    elif days <= 3:
+        urgency, action = "critical_0_3_days", "Priorizar conferência imediata e aplicar FEFO."
+    elif days <= 7:
+        urgency, action = "warning_4_7_days", "Programar uso conforme FEFO e procedimento da unidade."
+    elif days <= 30:
+        urgency, action = "upcoming_8_30_days", "Acompanhar o lote no controle de validade."
+    else:
+        urgency, action = "ok_over_30_days", "Manter acompanhamento normal."
+    expiry.update({
+        "urgency": urgency,
+        "days_remaining": days,
+        "expiry_note": f"Validade reconhecida para {expiry_date}; classificação calculada a partir da data atual.",
+        "recommended_action": action,
+    })
+
+
 def analyse_image(
     image_base64: str,
     mime_type: str,
     engine: OCREngine,
     enhanced_image_base64: str | None = None,
+    existing_products: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     primary = extract_fields(engine.read(decode_image(image_base64, mime_type)))
     if not enhanced_image_base64:
+        _apply_context_agents(primary, existing_products)
         return primary
 
     enhanced = extract_fields(engine.read(decode_image(enhanced_image_base64, mime_type)))
@@ -250,4 +333,5 @@ def analyse_image(
     ))
     primary["requires_human_confirmation"] = True
     primary["image_variants_compared"] = 2
+    _apply_context_agents(primary, existing_products)
     return primary
