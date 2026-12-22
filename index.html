@@ -1722,7 +1722,7 @@
       ['home','modules'].forEach(t => document.getElementById(`nav-${t}`)?.classList.toggle('active', t === tab));
       document.querySelectorAll('.sidebar-link').forEach(el => el.classList.toggle('active', el.dataset.tab === tab));
       const adminLink = document.getElementById('sidebar-admin-link');
-      if (adminLink) adminLink.classList.toggle('hidden', !roleCfg().admin);
+      if (adminLink) adminLink.classList.toggle('hidden', document.getElementById('module-admin')?.classList.contains('hidden') ?? true);
       state.activeTab = tab;
       if (tab === 'home') renderDashboard();
       if (tab === 'validity') renderBatches();
@@ -2045,6 +2045,8 @@
     }
 
     function renderHomeIndicators() {
+      renderDashboard();
+      return;
       const m = currentMonthPrefix();
       const kpiRec = state.kpis[`${state.storeCode}:${m}`] || { pillars: {} };
       const kpiCalc = computeKpisStrict(kpiRec.pillars);
