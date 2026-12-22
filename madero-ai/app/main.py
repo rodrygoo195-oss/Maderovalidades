@@ -1,0 +1,54 @@
+"""Private HTTP API for Madero AI."""
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+from typing import Any
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from .label_reader import PaddleOCREngine, analyse_image
+
+app = FastAPI(title="Madero AI", version="0.1.0", docs_url=None, redoc_url=None)
+
+
+class ReadLabelRequest(BaseModel):
+    image_base64: str = Field(min_length=32, max_length=17_000_000)
+    enhanced_image_base64: str | None = Field(default=None, max_length=17_000_000)
+    mime_type: str = Field(default="image/jpeg")
+    store_code: str = Field(min_length=1, max_length=12)
+
+
+@lru_cache(maxsize=1)
+def get_engine() -> PaddleOCREngine:
+    return PaddleOCREngine()
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    configured = bool(os.getenv("MADERO_AI_API_KEY"))
+    return {"status": "ok", "service": "madero-ai", "version": app.version,
+            "api_key_configured": configured, "ocr_engine": "paddleocr-3.8.0"}
+
+
+@app.post("/v1/read-label")
+def read_label(
+    payload: ReadLabelRequest,
+    x_madero_ai_key: str | None = Header(default=None),
+) -> dict[str, Any]:
+    expected = os.getenv("MADERO_AI_API_KEY", "")
+    if not expected or not x_madero_ai_key:
+        raise HTTPException(status_code=503, detail="Madero AI não configurada.")
+    if not __import__("hmac").compare_digest(x_madero_ai_key, expected):
+        raise HTTPException(status_code=401, detail="Não autorizado.")
+    try:
+        result = analyse_image(payload.image_base64, payload.mime_type, get_engine())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        # Do not leak model/runtime internals or image contents to clients.
+        raise HTTPException(status_code=503, detail="Falha temporária no mecanismo de leitura.") from exc
+    result["store_code"] = payload.store_code
+    result["engine"] = "paddleocr-3.8.0"
+    return result
