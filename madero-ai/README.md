@@ -39,6 +39,10 @@ Request JSON fields: `image_base64`, optional `enhanced_image_base64`, `mime_typ
 
 The response matches the current Madero Control label-reader field contract (`product`, `lot`, `manufacture_date`, `expiry_date`, per-field confidence, and `agents`). Confidence is OCR confidence, not a proven probability of correctness. Date fields are only returned when an explicit label is detected and a single valid date is unambiguous.
 
+## Test preparation
+
+See [TEST_PLAN.md](./TEST_PLAN.md) for the controlled pilot checklist, image matrix, security scenarios, acceptance criteria, and execution log template. The interface now displays the stock-catalog comparison and expiry classification returned by the API.
+
 ## Production gates
 
 Do not connect the Android/PWA client directly to this service. The next integration step is a Supabase Edge Function that validates the caller's JWT and store permission, then proxies the request using server-side secrets. Deploying requires a separately provisioned HTTPS host, `MADERO_AI_API_KEY`, and `MADERO_AI_URL` Supabase secrets.
