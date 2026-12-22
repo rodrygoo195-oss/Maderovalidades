@@ -5,7 +5,15 @@ from datetime import date
 
 from PIL import Image
 
-from app.label_reader import decode_image, extract_fields
+from app.label_reader import analyse_image, decode_image, extract_fields
+
+
+class SequenceEngine:
+    def __init__(self, results):
+        self.results = iter(results)
+
+    def read(self, image):
+        return next(self.results)
 
 
 class LabelReaderTests(unittest.TestCase):
@@ -43,6 +51,27 @@ class LabelReaderTests(unittest.TestCase):
         ])
         self.assertIsNone(result["expiry_date"])
         self.assertIsNone(result["manufacture_date"])
+
+    def test_two_image_variants_agree_on_expiry(self):
+        image = Image.new("RGB", (640, 480), "white")
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG")
+        encoded = base64.b64encode(buffer.getvalue()).decode()
+        lines = [{"text": "VALIDADE 25/12/2027", "confidence": 0.99}]
+        result = analyse_image(encoded, "image/jpeg", SequenceEngine([lines, lines]), encoded)
+        self.assertEqual(result["expiry_date"], "2027-12-25")
+        self.assertEqual(result["image_variants_compared"], 2)
+
+    def test_two_image_variants_disagree_and_field_is_rejected(self):
+        image = Image.new("RGB", (640, 480), "white")
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG")
+        encoded = base64.b64encode(buffer.getvalue()).decode()
+        first = [{"text": "VALIDADE 25/12/2027", "confidence": 0.99}]
+        second = [{"text": "VALIDADE 26/12/2027", "confidence": 0.99}]
+        result = analyse_image(encoded, "image/jpeg", SequenceEngine([first, second]), encoded)
+        self.assertIsNone(result["expiry_date"])
+        self.assertIn("divergiram", result["notes"])
 
     def test_date_in_iso_format(self):
         result = extract_fields([{"text": "VALIDADE 2027-12-25", "confidence": 0.99}])
