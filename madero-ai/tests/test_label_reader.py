@@ -73,6 +73,77 @@ class LabelReaderTests(unittest.TestCase):
         self.assertIsNone(result["expiry_date"])
         self.assertIn("divergiram", result["notes"])
 
+    def test_context_agent_detects_possible_duplicate_after_normalisation(self):
+        from app.label_reader import _apply_context_agents
+        result = {"product": "HAMBURGUER-ARTESANAL", "lot": "ABC123", "expiry_date": "2027-12-25", "agents": {}}
+        catalog = [{"product": "Hamburguer Artesanal", "lot": "abc123", "expiry_date": "2027-12-25"}]
+        _apply_context_agents(result, catalog)
+        self.assertEqual(result["agents"]["stock"]["duplicate_risk"], "possible_duplicate")
+        self.assertEqual(result["agents"]["stock"]["catalog_items_checked"], 1)
+
+    def test_context_agent_does_not_claim_duplicate_without_match(self):
+        from app.label_reader import _apply_context_agents
+        result = {"product": "HAMBURGUER ARTESANAL", "lot": "ABC123", "expiry_date": "2027-12-25", "agents": {}}
+        catalog = [{"product": "QUEIJO MUSSARELA", "lot": "XYZ999", "expiry_date": "2027-12-25"}]
+        _apply_context_agents(result, catalog)
+        self.assertEqual(result["agents"]["stock"]["duplicate_risk"], "no_match_found")
+
+    def test_context_agent_requires_manual_check_when_catalog_missing(self):
+        from app.label_reader import _apply_context_agents
+        result = {"product": None, "lot": None, "expiry_date": None, "agents": {}}
+        _apply_context_agents(result, None)
+        self.assertEqual(result["agents"]["stock"]["duplicate_risk"], "not_assessed")
+        self.assertEqual(result["agents"]["expiry"]["urgency"], "requires_date_confirmation")
+
+    def test_context_agent_classifies_expired_and_critical_dates(self):
+        from datetime import date as RealDate
+        from unittest.mock import patch
+        from app.label_reader import _apply_context_agents
+        class FrozenDate(RealDate):
+            @classmethod
+            def today(cls):
+                return cls(2026, 12, 22)
+        expired = {"product": "PRODUTO", "lot": "A123", "expiry_date": "2026-12-21", "agents": {}}
+        critical = {"product": "PRODUTO", "lot": "A123", "expiry_date": "2026-12-25", "agents": {}}
+        with patch("app.label_reader.date", FrozenDate):
+            _apply_context_agents(expired, [])
+            _apply_context_agents(critical, [])
+        self.assertEqual(expired["agents"]["expiry"]["urgency"], "expired")
+        self.assertEqual(expired["agents"]["expiry"]["days_remaining"], -1)
+        self.assertEqual(critical["agents"]["expiry"]["urgency"], "critical_0_3_days")
+        self.assertEqual(critical["agents"]["expiry"]["days_remaining"], 3)
+
+    def test_context_agent_classifies_warning_windows(self):
+        from datetime import date as RealDate
+        from unittest.mock import patch
+        from app.label_reader import _apply_context_agents
+        class FrozenDate(RealDate):
+            @classmethod
+            def today(cls):
+                return cls(2026, 12, 22)
+        cases = [
+            ("2026-12-26", "warning_4_7_days", 4),
+            ("2027-01-21", "upcoming_8_30_days", 30),
+            ("2027-01-22", "ok_over_30_days", 31),
+        ]
+        with patch("app.label_reader.date", FrozenDate):
+            for expiry_date, expected, days in cases:
+                result = {"product": "PRODUTO", "lot": "A123", "expiry_date": expiry_date, "agents": {}}
+                _apply_context_agents(result, [])
+                self.assertEqual(result["agents"]["expiry"]["urgency"], expected)
+                self.assertEqual(result["agents"]["expiry"]["days_remaining"], days)
+
+    def test_two_variants_reject_single_low_confidence_field(self):
+        image = Image.new("RGB", (640, 480), "white")
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG")
+        encoded = base64.b64encode(buffer.getvalue()).decode()
+        low = [{"text": "VALIDADE 25/12/2027", "confidence": 0.80}]
+        empty = [{"text": "EMBALAGEM", "confidence": 0.99}]
+        result = analyse_image(encoded, "image/jpeg", SequenceEngine([low, empty]), encoded)
+        self.assertIsNone(result["expiry_date"])
+        self.assertEqual(result["expiry_confidence"], 0.0)
+
     def test_date_in_iso_format(self):
         result = extract_fields([{"text": "VALIDADE 2027-12-25", "confidence": 0.99}])
         self.assertEqual(result["expiry_date"], "2027-12-25")
