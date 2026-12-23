@@ -54,6 +54,10 @@ assert.match(html, /Urgência:/);
 assert.match(html, /Ação sugerida:/);
 assert.match(html, /A leitura não altera estoque nem grava lotes/);
 assert.ok(html.includes('return filled.length > 0;'), 'OCR success beep must require at least one safely extracted field');
+assert.ok(html.includes("out.movements = (state.movements || []).filter(x => x.store === code);"), 'Receiving and waste movements must be included in central sync');
+assert.ok(html.includes("sb.rpc('mc_save_operational_state'"), 'Operational modules must save through the central revisioned RPC');
+assert.ok(html.includes("table: 'mc_operational_state'"), 'Operational state must subscribe to Supabase Realtime');
+assert.ok(html.includes('function loadStoreStateFromCloud(storeCode)'), 'Devices must load the shared operational state');
 assert.match(html, /id="dash-recent-activity"/);
 assert.doesNotMatch(html, /id="nav-receive"|id="nav-inventory"|id="nav-admin"/);
 for (const asset of sw.match(/'\/Maderovalidades\/[^']+'/g) ?? []) {
