@@ -26,8 +26,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar cache do Gradle
-        uses: gradle/actions/setup-gradle@v6
 
       - name: Instalar dependências Node
         run: npm install
@@ -72,6 +70,9 @@ jobs:
           if [ -f resources/icon.png ]; then
             npx capacitor-assets generate --android
           fi
+
+      - name: Configurar cache do Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Compilar APK de Debug
         run: |
