@@ -850,7 +850,7 @@
           <span id="cash-status-badge" class="badge b-yellow">Pendente</span>
         </div>
         <div class="row">
-          <input id="cash-value-input" type="number" step="0.01" placeholder="Valor do caixa (R$)" />
+          <input id="cash-value-input" type="text" inputmode="decimal" autocomplete="off" placeholder="Valor do caixa (R$) — ex.: 1.250,90" onblur="formatCashInput(this)" />
           <button class="btn btn-sm" id="btn-save-cash" onclick="saveDailyCash()" style="min-width:110px;">Salvar caixa</button>
         </div>
       </div>
@@ -2145,10 +2145,25 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `inventario_${state.storeCode}_${todayLocalIso()}.csv`; a.click();
     }
 
+    function parseCashAmount(value) {
+      let raw = String(value ?? '').trim().replace(/\s/g, '').replace(/^R\$/i, '');
+      if (!raw) return NaN;
+      if (raw.includes(',') && raw.includes('.')) raw = raw.replace(/\./g, '').replace(',', '.');
+      else if (raw.includes(',')) raw = raw.replace(',', '.');
+      if (!/^\d+(?:\.\d{0,2})?$/.test(raw)) return NaN;
+      return Number(raw);
+    }
+
+    function formatCashInput(input) {
+      const value = parseCashAmount(input.value);
+      if (!Number.isFinite(value)) return;
+      input.value = value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     function saveDailyCash() {
       if (!roleCfg().cash) return toast('Sem permissão.');
-      const val = Number(document.getElementById('cash-value-input').value);
-      if (!val || val <= 0) return toast('Valor inválido.');
+      const val = parseCashAmount(document.getElementById('cash-value-input').value);
+      if (!Number.isFinite(val) || val <= 0) return toast('Valor inválido.');
       const key = `${state.storeCode}:${todayLocalIso()}`;
       state.cashClose[key] = { value: val, updatedAt: new Date().toISOString(), actor: actorLabel() };
       pushAudit('CAIXA', `Fechamento: ${money(val)}`);
@@ -2159,7 +2174,7 @@
       const today = todayLocalIso();
       document.getElementById('cash-date-label').textContent = today.split('-').reverse().join('/');
       const rec = state.cashClose[`${state.storeCode}:${today}`];
-      document.getElementById('cash-value-input').value = rec?.value || '';
+      document.getElementById('cash-value-input').value = rec?.value ? Number(rec.value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
       const badge = document.getElementById('cash-status-badge');
       badge.textContent = rec?.value > 0 ? 'Lançado' : 'Pendente';
       badge.className = `badge ${rec?.value > 0 ? 'b-green' : 'b-yellow'}`;

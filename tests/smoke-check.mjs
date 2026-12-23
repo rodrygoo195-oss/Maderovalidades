@@ -76,6 +76,18 @@ const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
 assert.deepEqual([...new Set(duplicates)], [], 'HTML IDs must be unique');
 
+// Cash input regression tests: accept Brazilian decimal comma and thousands separators.
+assert.match(html, /id="cash-value-input" type="text" inputmode="decimal"/);
+const cashStart = html.indexOf('function parseCashAmount');
+const cashEnd = html.indexOf('function formatCashInput', cashStart);
+assert.ok(cashStart >= 0 && cashEnd > cashStart, 'Cash parsing helper must exist');
+const cashContext = {};
+vm.runInNewContext(html.slice(cashStart, cashEnd) + '; this.parseCashAmount = parseCashAmount;', cashContext);
+assert.equal(cashContext.parseCashAmount('25,50'), 25.5);
+assert.equal(cashContext.parseCashAmount('1.250,90'), 1250.9);
+assert.equal(cashContext.parseCashAmount('1250.90'), 1250.9);
+assert.ok(Number.isNaN(cashContext.parseCashAmount('25,999')), 'Cash input must reject more than two decimal places');
+
 // KPI scoring regression tests: the dashboard and final score must share the same capped points.
 const kpiStart = html.indexOf('function parseKpiNumber');
 const kpiEnd = html.indexOf('function renderDashboard', kpiStart);
