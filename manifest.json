@@ -7,7 +7,7 @@
   "display": "standalone",
   "background_color": "#070707",
   "theme_color": "#c99a3b",
-  "orientation": "portrait",
+  "orientation": "any",
   "icons": [
     {
       "src": "./icon-192.png",
@@ -23,4 +23,4 @@
     }
   ],
   "description": "Gestão operacional e controle de validade das unidades Madero."
-}
+}\n
