@@ -18,14 +18,13 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Configurar Java 17
+      - name: Configurar Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
-
+          java-version: '21'
 
       - name: Instalar dependências Node
         run: npm install
@@ -86,6 +85,15 @@ jobs:
         with:
           name: madero-npm-audit
           path: npm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Salvar lockfile npm para revisão
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: madero-npm-lockfile
+          path: package-lock.json
           if-no-files-found: warn
           retention-days: 14
 
