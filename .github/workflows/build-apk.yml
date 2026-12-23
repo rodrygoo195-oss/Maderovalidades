@@ -8,9 +8,7 @@ on:
     branches: [ "main" ]
 
 permissions:
-  contents: write
-
-# Lockfile tracking is verified from git status, including newly generated files.
+  contents: read
 
 jobs:
   build:
@@ -20,7 +18,7 @@ jobs:
       - name: Baixar repositório
         uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -32,22 +30,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-
-      - name: Resolver lockfile npm
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
-      - name: Versionar lockfile reproduzível
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          if [ -n "$(git status --porcelain -- package-lock.json)" ]; then
-            git fetch origin "${GITHUB_HEAD_REF}"
-            git rebase FETCH_HEAD
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: commit reproducible npm lockfile"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
 
       - name: Instalar dependências reproduzíveis
         run: npm ci --no-audit --no-fund
