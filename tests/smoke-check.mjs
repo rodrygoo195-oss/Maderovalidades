@@ -22,10 +22,10 @@ assert.match(html, /restoreStoreCode && lookupStore\(restoreStoreCode\)/);
 assert.equal(manifest.start_url, '/Maderovalidades/');
 assert.equal(manifest.scope, '/Maderovalidades/');
 assert.equal(manifest.orientation, 'any', 'PWA must support portrait and landscape');
-assert.match(html, /name="viewport" content="width=device-width, initial-scale=1\.0, viewport-fit=cover"/);
-assert.doesNotMatch(html, /user-scalable=no|maximum-scale=1\.0/);
-assert.match(html, /@media \(min-width: 761px\) and \(max-width: 900px\)/);
-assert.match(html, /\.reference-sidebar \{/);
+assert.match(html, /name="viewport" content="width=device-width, initial-scale=1\\.0, viewport-fit=cover"/);
+assert.doesNotMatch(html, /user-scalable=no|maximum-scale=1\\.0/);
+assert.match(html, /@media \\(min-width: 761px\\) and \\(max-width: 900px\\)/);
+assert.match(html, /\\.reference-sidebar \\{/);
 
 for (const icon of manifest.icons) {
   assert.ok(icon.src.endsWith('.png'), 'Manifest icon must be PNG');
@@ -48,6 +48,11 @@ assert.match(html, /Todos os módulos/);
 assert.match(html, /showTab\('waste'\)/);
 assert.match(html, /showTab\('inventory'\)/);
 assert.match(html, /function renderDashboard\(\)/);
+assert.match(html, /Conferência de estoque:/);
+assert.match(html, /Risco de duplicidade:/);
+assert.match(html, /Urgência:/);
+assert.match(html, /Ação sugerida:/);
+assert.match(html, /A leitura não altera estoque nem grava lotes/);
 assert.match(html, /id="dash-recent-activity"/);
 assert.doesNotMatch(html, /id="nav-receive"|id="nav-inventory"|id="nav-admin"/);
 for (const asset of sw.match(/'\/Maderovalidades\/[^']+'/g) ?? []) {
