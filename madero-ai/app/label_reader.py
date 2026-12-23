@@ -179,14 +179,20 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
 
     warnings: list[str] = []
     invalid_expiry_year = False
-    for line in lines:
-        if DATE_LABEL_PATTERN.search(line.text):
-            for raw in DATE_PATTERN.findall(line.text):
-                normalised = _normalise_date(raw)
-                if normalised:
-                    year = date.fromisoformat(normalised).year
-                    if year < 2000 or year == 9999:
-                        invalid_expiry_year = True
+    for index, line in enumerate(lines):
+        if not DATE_LABEL_PATTERN.search(line.text):
+            continue
+        date_text = line.text
+        if not DATE_PATTERN.search(date_text) and index + 1 < len(lines):
+            next_line = lines[index + 1].text
+            if not DATE_LABEL_PATTERN.search(next_line) and not MFG_LABEL_PATTERN.search(next_line):
+                date_text += " " + next_line
+        for raw in DATE_PATTERN.findall(date_text):
+            normalised = _normalise_date(raw)
+            if normalised:
+                year = date.fromisoformat(normalised).year
+                if year < 2000 or year == 9999:
+                    invalid_expiry_year = True
     if invalid_expiry_year:
         warnings.append("Ano da validade fora da faixa aceita (2000 a 9998); confira a etiqueta.")
     if not expiry:
