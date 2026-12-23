@@ -1688,13 +1688,25 @@
       if (el) el.textContent = message || '';
     }
 
+    function validateMaderoPassword(password) {
+      const checks = [
+        [password.length >= 12, '12 caracteres'],
+        [/[a-z]/.test(password), 'uma letra minúscula'],
+        [/[A-Z]/.test(password), 'uma letra maiúscula'],
+        [/\\d/.test(password), 'um número'],
+        [/[^A-Za-z0-9]/.test(password), 'um símbolo']
+      ];
+      return checks.filter(([ok]) => !ok).map(([, label]) => label);
+    }
+
     async function createAccount() {
       if (!sb) return authMessage('Conexao com Supabase indisponivel.');
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
       const password = document.getElementById('gate-password').value;
       const fullName = document.getElementById('gate-actor').value.trim();
       if (!email || !password || !fullName) return authMessage('Informe nome, e-mail e senha.');
-      if (password.length < 8) return authMessage('A senha precisa ter pelo menos 8 caracteres.');
+      const passwordIssues = validateMaderoPassword(password);
+      if (passwordIssues.length) return authMessage('A senha precisa conter: ' + passwordIssues.join(', ') + '.');
       const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
       if (error) return authMessage(error.message);
       authMessage('Conta criada. Confirme o e-mail recebido antes de entrar e solicitar acesso.');
