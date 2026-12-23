@@ -6,6 +6,8 @@ on:
     paths:
       - "madero-ai/**"
       - "supabase/functions/read-label/**"
+      - "supabase/functions/madero-ai-tools/**"
+      - "supabase/migrations/**"
       - ".github/workflows/madero-ai-tests.yml"
       - "tests/smoke-check.mjs"
       - "index.html"
