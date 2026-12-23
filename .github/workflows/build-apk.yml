@@ -26,10 +26,13 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Instalar dependências Node
-        run: npm install
+      - name: Resolver lockfile npm
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
-      - name: Auditar dependências npm (relatório diagnóstico)
+      - name: Instalar dependências reproduzíveis
+        run: npm ci --no-audit --no-fund
+
+      - name: Auditar dependências npm
         if: always()
         run: |
           npm audit --json > npm-audit.json || true
@@ -38,8 +41,23 @@ jobs:
           let report = {};
           try { report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8')); } catch {}
           const counts = report.metadata?.vulnerabilities || {};
-          const line = `### Auditoria npm\\n- Total: ${counts.total ?? 'indisponível'}\\n- Críticas: ${counts.critical ?? 'n/d'} | Altas: ${counts.high ?? 'n/d'} | Moderadas: ${counts.moderate ?? 'n/d'} | Baixas: ${counts.low ?? 'n/d'}\\n`;
+          const line = `### Auditoria npm\n- Total: ${counts.total ?? 'indisponível'}\n- Críticas: ${counts.critical ?? 'n/d'} | Altas: ${counts.high ?? 'n/d'} | Moderadas: ${counts.moderate ?? 'n/d'} | Baixas: ${counts.low ?? 'n/d'}\n`;
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line);
+          NODE
+
+      - name: Bloquear vulnerabilidades críticas
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          if (!fs.existsSync('npm-audit.json')) process.exit(0);
+          const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          const critical = report.metadata?.vulnerabilities?.critical ?? 0;
+          if (critical > 0) {
+            console.error(`Auditoria encontrou ${critical} vulnerabilidade(s) crítica(s).`);
+            process.exit(1);
+          }
+          console.log('Nenhuma vulnerabilidade crítica encontrada.');
           NODE
 
       - name: Gerar ícones PWA e preparar pasta www
