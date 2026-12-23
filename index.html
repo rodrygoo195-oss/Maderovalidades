@@ -1693,7 +1693,7 @@
         [password.length >= 12, '12 caracteres'],
         [/[a-z]/.test(password), 'uma letra minúscula'],
         [/[A-Z]/.test(password), 'uma letra maiúscula'],
-        [/\\d/.test(password), 'um número'],
+        [/\d/.test(password), 'um número'],
         [/[^A-Za-z0-9]/.test(password), 'um símbolo']
       ];
       return checks.filter(([ok]) => !ok).map(([, label]) => label);
