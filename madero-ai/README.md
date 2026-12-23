@@ -7,7 +7,7 @@ Madero AI is a separately deployed, private inference service plus a Supabase-ho
 - Supabase Edge Function `madero-ai-tools` is deployed with JWT verification enabled.
 - The gateway exposes four exact, allowlisted read-only intents: expiry classification, duplicate lookup, inventory count comparison, and waste aggregation.
 - Duplicate lookup reads only `public.batches` rows for the authenticated user's authorized store; RLS enforces the same store scope.
-- `waste.summarize` currently summarizes records supplied by the caller; it is not yet connected to a waste table.
+- `waste.summarize` reads the authenticated unit's canonical `mc_operational_state` `movements` snapshot under RLS and aggregates only `DESCARTE` records; it never accepts caller-invented totals.
 - No tool writes or changes operational data. Unknown intents and invalid parameters are rejected.
 - The OCR service remains a separate PaddleOCR 3.8.0 service and has not yet been hosted or connected to the Android/PWA client.
 
@@ -29,7 +29,7 @@ Allowed intents and required inputs:
 - `expiry.classify`: `expiry_date` (ISO YYYY-MM-DD), optional `as_of`.
 - `inventory.find_duplicate`: `product`, `lot`; searches the authorized unit's batches (up to 1,500 rows and reports whether the search was complete).
 - `inventory.compare_count`: non-negative numeric `expected`, `counted`.
-- `waste.summarize`: `records` array with `reason`, non-negative `quantity`, and `cost`; caller-supplied data only.
+- `waste.summarize`: no client-supplied records; reads and aggregates synchronized movements from the authenticated unit.
 
 Every request also requires `store_code` and an active authorized role (or active admin). JWT verification is enabled at the Edge Function platform layer and user identity is checked again inside the handler.
 
@@ -57,7 +57,7 @@ Build with `docker build -t madero-ai:0.1 ./madero-ai` from the repository root.
 
 - [x] Connect the app UI to `madero-ai-tools` using the signed-in user's session (Madero AI tab; four read-only operations).
 - Add automated authenticated/unauthenticated and cross-unit integration tests with real test accounts.
-- Connect waste aggregation to the actual approved waste data schema after verifying its access rules.
+- [x] Connect waste aggregation to the approved synchronized `mc_operational_state.movements` snapshot under the user's JWT and RLS.
 - Host the separate OCR service, configure its secrets, and deploy/verify the existing `read-label` proxy.
 - Validate OCR with real authorized Madero label photos and human review.
 
