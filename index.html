@@ -2700,7 +2700,7 @@
           ? `Identificado: ${filled.join(', ')}. Confiança geral: ${confidence}%. ${warnings.join(' ') || 'Confira todos os campos com a etiqueta original antes de salvar.'}`
           : `Não foi possível preencher campos com segurança (${confidence}% geral). ${warnings.join(' ') || 'Tire outra foto, aproxime a etiqueta e evite reflexos.'}`;
         if (confidence < 85) st.textContent += ' Atenção: revise manualmente cada informação.';
-        return true;
+        return filled.length > 0;
       } catch (err) {
         const agentBox = document.getElementById('labelAiAgents');
         if (agentBox) agentBox.textContent = 'Os módulos de leitura, conferência, estoque e validade não concluíram a análise. Nenhum dado foi confirmado. Tente novamente ou preencha manualmente.';
