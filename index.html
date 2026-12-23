@@ -501,8 +501,7 @@
       .stock-legend strong{font-size:9px}
     }
 
-    
-    /* TABLET — navegação horizontal com espaço de conteúdo integral */
+        /* TABLET — navegação horizontal com espaço de conteúdo integral */
     @media (min-width: 761px) and (max-width: 900px) {
       .reference-sidebar {
         position: sticky; top: 0; left: auto; right: auto; bottom: auto;
@@ -521,7 +520,8 @@
       #multi-store-bar { margin-left: 0; }
       body { padding-bottom: 20px; }
     }
-\n  </style>
+\n  
+  </style>
 </head>
 <body>
 
@@ -578,6 +578,7 @@
       <button class="sidebar-link" data-tab="inventory" onclick="showTab('inventory')"><span>▤</span>Inventário</button>
       <button class="sidebar-link" data-tab="cash" onclick="showTab('cash')"><span>▣</span>Caixa</button>
       <button class="sidebar-link" data-tab="waste" onclick="showTab('waste')"><span>♲</span>Desperdício</button>
+      <button class="sidebar-link" data-tab="ai" onclick="showTab('ai')"><span>✦</span>Madero AI</button>
       <button class="sidebar-link" data-tab="reports" onclick="showTab('reports')"><span>▥</span>Relatórios</button>
       <button class="sidebar-link" data-tab="modules" onclick="showTab('modules')"><span>▦</span>Módulos</button>
       <button class="sidebar-link" data-tab="reports" onclick="showTab('reports')"><span>☷</span>Auditoria</button>
@@ -864,6 +865,15 @@
       </div>
     </section>
 
+    <!-- TAB: MADERO AI — ferramentas operacionais somente leitura -->
+    <section id="tab-ai" class="hidden">
+      <div class="card"><div class="row"><div><strong>✦ Madero AI</strong><div class="sub">Assistente operacional conectado ao Supabase. Consultas somente leitura.</div></div><span class="badge b-green">Somente leitura</span></div><div class="sub" style="margin-top:8px;">Unidade ativa: <strong id="madero-ai-store"></strong>. A IA não altera registros operacionais.</div></div>
+      <div class="card"><strong>Classificar validade</strong><label for="ai-expiry-date">Data de validade</label><input id="ai-expiry-date" type="date"><button class="btn btn-block" onclick="maderoAiExpiry()">Analisar validade</button></div>
+      <div class="card"><strong>Pesquisar possível lote duplicado</strong><label for="ai-product">Produto</label><input id="ai-product" placeholder="Nome do produto"><label for="ai-lot">Lote</label><input id="ai-lot" placeholder="Código do lote"><button class="btn btn-block" onclick="maderoAiDuplicate()">Pesquisar na unidade</button></div>
+      <div class="card"><strong>Comparar inventário</strong><div class="row"><div style="flex:1"><label for="ai-expected">Quantidade esperada</label><input id="ai-expected" type="number" min="0" step="0.001" placeholder="0"></div><div style="flex:1"><label for="ai-counted">Quantidade contada</label><input id="ai-counted" type="number" min="0" step="0.001" placeholder="0"></div></div><button class="btn btn-block" onclick="maderoAiCompare()">Calcular divergência</button></div>
+      <div class="card"><strong>Resumo de desperdício</strong><div class="sub">Analisa os descartes já sincronizados da unidade ativa.</div><button class="btn btn-block" onclick="maderoAiWaste()">Analisar desperdícios registrados</button></div>
+      <div class="card"><div class="row"><strong>Resposta da Madero AI</strong><span id="madero-ai-status" class="sub">Aguardando consulta</span></div><pre id="madero-ai-result" style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-2,#f4f5f6);padding:12px;border-radius:10px;min-height:54px;font-size:12px;">Escolha uma análise acima.</pre></div>
+    </section>
     <!-- TAB: DESPERDÍCIO -->
     <section id="tab-waste" class="hidden">
       <div class="stat-grid">
@@ -1905,7 +1915,7 @@
     }
 
     function showTab(tab) {
-      const tabs = ['home', 'modules', 'validity', 'receive', 'inventory', 'cash', 'waste', 'reports', 'kpis', 'admin'];
+      const tabs = ['home', 'modules', 'validity', 'receive', 'inventory', 'cash', 'waste', 'ai', 'reports', 'kpis', 'admin'];
       tabs.forEach(t => {
         const section = document.getElementById(`tab-${t}`);
         if (section) section.classList.toggle('hidden', t !== tab);
@@ -1920,6 +1930,7 @@
       if (tab === 'inventory') renderInventory();
       if (tab === 'cash') renderCash();
       if (tab === 'waste') renderWaste();
+      if (tab === 'ai') { const store = document.getElementById('madero-ai-store'); if (store) store.textContent = state.storeCode || '—'; }
       if (tab === 'kpis') renderKpis();
       if (tab === 'reports') { renderLosses(); renderAuditLog(); }
       if (tab === 'admin') renderAdminPanel();
@@ -2313,6 +2324,24 @@
       saveState(); renderKpis();
     }
 
+    async function callMaderoAi(intent, payload) {
+      const status = document.getElementById("madero-ai-status");
+      const output = document.getElementById("madero-ai-result");
+      if (!sb || !state.sessionEntered || !state.storeCode) { if (status) status.textContent = "Sessão necessária"; if (output) output.textContent = "Entre no sistema e selecione uma unidade autorizada."; return; }
+      const buttons = document.querySelectorAll("#tab-ai button"); buttons.forEach(button => button.disabled = true);
+      if (status) status.textContent = "Consultando Supabase..."; if (output) output.textContent = "Executando análise segura...";
+      try {
+        const { data, error } = await sb.functions.invoke("madero-ai-tools", { body: { store_code: state.storeCode, intent, ...payload } });
+        if (error) throw new Error(error.message || "Falha ao consultar Madero AI.");
+        if (data?.error || data?.ok === false) throw new Error(data.error || "Consulta não concluída.");
+        if (output) output.textContent = JSON.stringify(data, null, 2); if (status) status.textContent = "Consulta concluída • sem alterações";
+      } catch (error) { if (output) output.textContent = String(error?.message || error); if (status) status.textContent = "Não foi possível concluir"; }
+      finally { buttons.forEach(button => button.disabled = false); }
+    }
+    function maderoAiExpiry() { const expiry_date = document.getElementById("ai-expiry-date")?.value; if (!expiry_date) return toast("Informe a data de validade."); return callMaderoAi("expiry.classify", { expiry_date }); }
+    function maderoAiDuplicate() { const product = document.getElementById("ai-product")?.value?.trim(); const lot = document.getElementById("ai-lot")?.value?.trim(); if (!product || !lot) return toast("Informe produto e lote."); return callMaderoAi("inventory.find_duplicate", { product, lot }); }
+    function maderoAiCompare() { const expected = Number(document.getElementById("ai-expected")?.value); const counted = Number(document.getElementById("ai-counted")?.value); if (!Number.isFinite(expected) || !Number.isFinite(counted) || expected < 0 || counted < 0) return toast("Informe quantidades válidas e não negativas."); return callMaderoAi("inventory.compare_count", { expected, counted }); }
+    function maderoAiWaste() { return callMaderoAi("waste.summarize", {}); }
     function wasteMovements() {
       return (state.movements || []).filter(x => x.type === 'DESCARTE' && x.store === state.storeCode);
     }
@@ -2554,7 +2583,7 @@
       if (file.size > 12 * 1024 * 1024) { st.textContent = 'Imagem muito grande. Tire uma foto menor que 12 MB.'; event.target.value=''; return; }
       if (!sb || !state.sessionEntered) { st.textContent = 'Entre no sistema para usar a leitura de etiquetas.'; event.target.value=''; return; }
       prev.src = URL.createObjectURL(file); prev.classList.remove('hidden');
-      btn.disabled = true; st.textContent = 'Preparando imagem e analisando com IA visual de alta precisão...';
+      btn.disabled = true; st.textContent = 'Preparando imagem e executando leitura OCR assistida...';
       try {
         const variants = await makeLabelImageVariants(file);
         const existing_products = (state.batches || []).slice(0, 150).map(b => ({ product: b.prod || b.product || '', lot: b.lot || '', expiry_date: b.exp || b.expiry_date || '' }));
@@ -2577,16 +2606,18 @@
         if (agentBox) {
           const a = data.agents || {};
           const stock = a.stock || {}, expiry = a.expiry || {};
-          const checks = Array.isArray(stock.suggested_checks) ? stock.suggested_checks : [];
           const conflicts = Array.isArray(a.label_verifier?.conflicts) ? a.label_verifier.conflicts : [];
+          const daysRemaining = expiry.days_remaining === null || expiry.days_remaining === undefined ? null : Number(expiry.days_remaining);
           agentBox.textContent = [
-            'IA 1 — Leitura: concluída.',
-            `IA 2 — Conferência: ${conflicts.length ? conflicts.join('; ') : 'sem divergência apontada'}.`,
-            `IA 3 — Estoque: risco de duplicidade ${stock.duplicate_risk || 'indeterminado'}. ${stock.stock_note || ''}`,
-            checks.length ? `Conferências: ${checks.join('; ')}.` : '',
-            `IA 4 — Validade: ${expiry.urgency || 'indeterminado'}. ${expiry.expiry_note || ''} ${expiry.recommended_action || ''}`,
-            'Nenhum agente grava ou altera o estoque automaticamente. Confira a etiqueta e confirme o cadastro.'
-          ].filter(Boolean).join('\n');
+            'Leitura OCR: concluída.',
+            `Conferência dos campos: ${conflicts.length ? conflicts.join('; ') : 'nenhum conflito detectado pelo OCR'}.`,
+            `Conferência de estoque: ${stock.stock_note || 'não foi possível avaliar o catálogo enviado'}`,
+            `Risco de duplicidade: ${stock.duplicate_risk || 'não avaliado'}.`,
+            `Validade: ${expiry.expiry_note || 'data ainda não confirmada'}`,
+            `Urgência: ${expiry.urgency || 'aguardando confirmação'}${daysRemaining === null || !Number.isFinite(daysRemaining) ? '' : ` (${daysRemaining} dias)`}.`,
+            `Ação sugerida: ${expiry.recommended_action || 'conferir a embalagem original'}`,
+            'A leitura não altera estoque nem grava lotes. Confira todos os dados antes de salvar.'
+          ].join('\\n');
         }
         const warnings = [];
         if (data?.expiry_date && Number(data.expiry_confidence || 0) < 0.90) warnings.push('validade identificada com baixa segurança e não preenchida');
@@ -2597,7 +2628,7 @@
         if (confidence < 85) st.textContent += ' Atenção: revise manualmente cada informação.';
       } catch (err) {
         const agentBox = document.getElementById('labelAiAgents');
-        if (agentBox) agentBox.textContent = 'Os quatro agentes não concluíram a análise. Nenhum dado foi confirmado. Tente novamente ou preencha manualmente.';
+        if (agentBox) agentBox.textContent = 'Os módulos de leitura, conferência, estoque e validade não concluíram a análise. Nenhum dado foi confirmado. Tente novamente ou preencha manualmente.';
         st.textContent = `Falha na leitura: ${err.message || 'erro inesperado'}. Tente outra foto ou preencha manualmente.`;
       } finally { btn.disabled = false; event.target.value = ''; }
     }
