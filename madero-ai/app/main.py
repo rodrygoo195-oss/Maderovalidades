@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from time import perf_counter
 from functools import lru_cache
 from typing import Any
 
@@ -43,6 +44,7 @@ def read_label(
         raise HTTPException(status_code=503, detail="Madero AI não configurada.")
     if not __import__("hmac").compare_digest(x_madero_ai_key, expected):
         raise HTTPException(status_code=401, detail="Não autorizado.")
+    started_at = perf_counter()
     try:
         # Validate both uploads before loading/downloading the OCR model.
         decode_image(payload.image_base64, payload.mime_type)
@@ -56,4 +58,5 @@ def read_label(
         raise HTTPException(status_code=503, detail="Falha temporária no mecanismo de leitura.") from exc
     result["store_code"] = payload.store_code
     result["engine"] = "paddleocr-3.8.0"
+    result["processing_time_ms"] = round((perf_counter() - started_at) * 1000, 2)
     return result
