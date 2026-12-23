@@ -2321,7 +2321,7 @@
     function maderoAiExpiry() { const expiry_date = document.getElementById("ai-expiry-date")?.value; if (!expiry_date) return toast("Informe a data de validade."); return callMaderoAi("expiry.classify", { expiry_date }); }
     function maderoAiDuplicate() { const product = document.getElementById("ai-product")?.value?.trim(); const lot = document.getElementById("ai-lot")?.value?.trim(); if (!product || !lot) return toast("Informe produto e lote."); return callMaderoAi("inventory.find_duplicate", { product, lot }); }
     function maderoAiCompare() { const expected = Number(document.getElementById("ai-expected")?.value); const counted = Number(document.getElementById("ai-counted")?.value); if (!Number.isFinite(expected) || !Number.isFinite(counted) || expected < 0 || counted < 0) return toast("Informe quantidades válidas e não negativas."); return callMaderoAi("inventory.compare_count", { expected, counted }); }
-    function maderoAiWaste() { const records = wasteMovements().map(item => ({ reason: String(item.reason || "Não informado").slice(0, 80), quantity: Number(item.qty) || 0, cost: Number(item.value) || 0 })); if (!records.length) return toast("Não há desperdícios registrados para esta unidade."); return callMaderoAi("waste.summarize", { records }); }
+    function maderoAiWaste() { return callMaderoAi("waste.summarize", {}); }
     function wasteMovements() {
       return (state.movements || []).filter(x => x.type === 'DESCARTE' && x.store === state.storeCode);
     }
