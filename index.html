@@ -2176,40 +2176,54 @@
       document.getElementById('cash-history-list').innerHTML = entries.map(([k, v]) => `<div class="audit-item"><div class="row"><strong>${k.slice(prefix.length).split('-').reverse().join('/')}</strong><strong style="color:var(--green-light);">${money(v.value)}</strong></div><div class="sub">${escapeWasteText(v.actor || '')}</div></div>`).join('') || '<div class="sub">Sem lançamentos.</div>';
     }
 
-    function computeKpisStrict(pillars = {}) {
-      const sumPillar = (pid, maxCap) => {
-        const p = pillars[pid] || {};
-        let total = 0;
-        if (pid === 'qualidade') {
-          const rec = parseFloat(String(p.reclamacoes?.ating || '').replace(',', '.'));
-          const det = parseFloat(String(p.detratores?.ating || '').replace(',', '.'));
-          const hasRec = !isNaN(rec);
-          const hasDet = !isNaN(det);
-          if (hasRec && hasDet) total += Math.max(rec, det);
-          else if (hasRec) total += rec;
-          else if (hasDet) total += det;
-          Object.entries(p).forEach(([k, r]) => {
-            if (k === 'reclamacoes' || k === 'detratores') return;
-            const n = parseFloat(String(r?.ating || '').replace(',', '.'));
-            if (!isNaN(n)) total += n;
-          });
-        } else {
-          Object.values(p).forEach(r => {
-            const n = parseFloat(String(r?.ating || '').replace(',', '.'));
-            if (!isNaN(n)) total += n;
-          });
-        }
-        return Math.min(maxCap, Math.max(0, total));
-      };
+    function parseKpiNumber(value) {
+      const raw = String(value ?? '').trim().replace(',', '.');
+      if (!raw) return null;
+      const number = Number(raw);
+      return Number.isFinite(number) ? number : null;
+    }
 
-      const base = sumPillar('qualidade', 59) + sumPillar('rh', 41) + sumPillar('estoque', 25);
-      let del = 0;
-      let filled = 0;
-      Object.values(pillars.delivery || {}).forEach(r => {
-        const n = parseFloat(String(r?.ating || '').replace(',', '.'));
-        if (!isNaN(n)) { del += n; filled++; }
+    // One source of truth for both the final score and the dashboard pillar chart.
+    function computeKpiPillarScore(pillarId, pillars = {}) {
+      const schema = KPI_SCHEMA.find(p => p.id === pillarId);
+      if (!schema) return 0;
+      const values = pillars[pillarId] || {};
+      let total = 0;
+
+      if (pillarId === 'qualidade') {
+        const complaints = parseKpiNumber(values.reclamacoes?.ating);
+        const detractors = parseKpiNumber(values.detratores?.ating);
+        if (complaints !== null && detractors !== null) total += Math.max(complaints, detractors);
+        else if (complaints !== null) total += complaints;
+        else if (detractors !== null) total += detractors;
+
+        schema.items.forEach(item => {
+          if (item.key === 'reclamacoes' || item.key === 'detratores') return;
+          const value = parseKpiNumber(values[item.key]?.ating);
+          if (value !== null) total += value;
+        });
+      } else {
+        schema.items.forEach(item => {
+          const value = parseKpiNumber(values[item.key]?.ating);
+          if (value !== null) total += value;
+        });
+      }
+
+      return Math.min(schema.max, Math.max(0, total));
+    }
+
+    function computeKpisStrict(pillars = {}) {
+      const base = computeKpiPillarScore('qualidade', pillars)
+        + computeKpiPillarScore('rh', pillars)
+        + computeKpiPillarScore('estoque', pillars);
+      let deliveryTotal = 0;
+      let deliveryFilled = 0;
+      const deliverySchema = KPI_SCHEMA.find(p => p.id === 'delivery');
+      (deliverySchema?.items || []).forEach(item => {
+        const value = parseKpiNumber(pillars.delivery?.[item.key]?.ating);
+        if (value !== null) { deliveryTotal += value; deliveryFilled++; }
       });
-      const mult = filled > 0 ? Math.min(115, Math.max(0, del)) / 100 : 1;
+      const mult = deliveryFilled > 0 ? Math.min(deliverySchema.max, Math.max(0, deliveryTotal)) / 100 : 1;
       return { base: Number(base.toFixed(1)), mult, final: Number((base * mult).toFixed(1)) };
     }
 
@@ -2269,8 +2283,8 @@
       const indicatorChart=document.getElementById('ref-indicator-chart');
       if(indicatorChart){
         const schema=Array.isArray(KPI_SCHEMA)?KPI_SCHEMA:[];
-        const rows=schema.map(p=>{const vals=(p.items||[]).map(it=>parseFloat(String(kpiRec.pillars?.[p.id]?.[it.key]?.ating??'').replace(',','.'))).filter(Number.isFinite);return {label:p.title,value:vals.length?Math.max(0,Math.min(100,vals.reduce((a,b)=>a+b,0)/vals.length)):null};});
-        indicatorChart.innerHTML=rows.some(x=>x.value!==null)?rows.map(x=>`<div class="indicator-row"><div class="indicator-label"><span>${escapeWasteText(x.label)}</span><strong>${x.value===null?'—':x.value.toFixed(1)+'%'}</strong></div><div class="indicator-track"><span style="width:${x.value===null?0:x.value}%"></span></div></div>`).join(''):'<div class="chart-empty">Preencha os indicadores do mês para visualizar o desempenho por pilar.</div>';
+        const rows=schema.map(p=>{const score=computeKpiPillarScore(p.id,kpiRec.pillars||{});const hasValues=(p.items||[]).some(it=>parseKpiNumber(kpiRec.pillars?.[p.id]?.[it.key]?.ating)!==null);const percent=p.max?Math.max(0,Math.min(100,score/p.max*100)):0;return {label:p.title,score,max:p.max,percent,hasValues};});
+        indicatorChart.innerHTML=rows.some(x=>x.hasValues)?rows.map(x=>`<div class="indicator-row"><div class="indicator-label"><span>${escapeWasteText(x.label)}</span><strong>${x.hasValues?x.score.toFixed(1)+' / '+x.max+' pts':'—'}</strong></div><div class="indicator-track"><span style="width:${x.hasValues?x.percent:0}%"></span></div></div>`).join(''):'<div class="chart-empty">Preencha os indicadores do mês para visualizar o desempenho por pilar.</div>';
       }
     }
 
