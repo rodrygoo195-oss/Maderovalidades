@@ -10,6 +10,8 @@ on:
 permissions:
   contents: write
 
+# Lockfile tracking is verified from git status, including newly generated files.
+
 jobs:
   build:
     runs-on: ubuntu-latest
