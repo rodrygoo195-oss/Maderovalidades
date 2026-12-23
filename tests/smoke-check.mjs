@@ -82,7 +82,7 @@ const cashStart = html.indexOf('function parseCashAmount');
 const cashEnd = html.indexOf('function formatCashInput', cashStart);
 assert.ok(cashStart >= 0 && cashEnd > cashStart, 'Cash parsing helper must exist');
 const cashContext = {};
-vm.runInNewContext(html.slice(cashStart, cashEnd) + '\\nthis.parseCashAmount = parseCashAmount;', cashContext);
+vm.runInNewContext(html.slice(cashStart, cashEnd) + '; this.parseCashAmount = parseCashAmount;', cashContext);
 assert.equal(cashContext.parseCashAmount('25,50'), 25.5);
 assert.equal(cashContext.parseCashAmount('1.250,90'), 1250.9);
 assert.equal(cashContext.parseCashAmount('1250.90'), 1250.9);
