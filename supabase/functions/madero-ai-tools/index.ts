@@ -67,17 +67,27 @@ Deno.serve(async (request: Request) => {
       }
       case "inventory.find_duplicate": {
         if (typeof raw.product !== "string" || !raw.product.trim() || typeof raw.lot !== "string" || !raw.lot.trim()) return reply(422, { error: "Informe produto e lote." });
-        const { data, error, count } = await supabase.from("batches").select("prod, lot, exp, qty, unit, sector", { count: "exact" }).eq("store_code", storeCode).order("exp", { ascending: true }).limit(1500);
-        if (error) return reply(503, { error: "Não foi possível consultar os lotes autorizados da unidade." });
-        const catalog = data ?? [];
+        // Read the canonical cloud snapshot, not the retired legacy batches table.
+        // RLS on mc_operational_state scopes this read to the authenticated user's store access.
+        const { data: batchState, error } = await supabase
+          .from("mc_operational_state")
+          .select("payload")
+          .eq("store_code", storeCode)
+          .eq("module", "batches")
+          .limit(1)
+          .maybeSingle();
+        if (error) return reply(503, { error: "Não foi possível consultar os lotes sincronizados da unidade." });
+        const allRows = Array.isArray(batchState?.payload) ? batchState.payload : [];
+        const storeRows = allRows.filter((row) => isRecord(row) && row.store === storeCode);
+        const catalog = storeRows.slice(0, 5000).sort((a, b) => String(a.exp ?? "").localeCompare(String(b.exp ?? "")));
         const targetProduct = normalize(raw.product);
         const targetLot = normalize(raw.lot);
-        const matches = catalog.filter((row) => normalize(String(row.prod ?? "")) === targetProduct && normalize(String(row.lot ?? "")) === targetLot);
+        const matches = catalog.filter((row) => normalize(String(row.prod ?? row.product ?? "")) === targetProduct && normalize(String(row.lot ?? "")) === targetLot);
         return reply(200, {
           ok: true, intent, store_code: storeCode, match_count: matches.length,
-          matches: matches.slice(0, 20).map((row) => ({ product: row.prod, lot: row.lot, expiry_date: row.exp, quantity: row.qty, unit: row.unit, sector: row.sector })),
-          catalog_rows_checked: catalog.length, catalog_total_rows: count ?? catalog.length,
-          search_complete: (count ?? catalog.length) <= catalog.length, writes_data: false,
+          matches: matches.slice(0, 20).map((row) => ({ product: row.prod ?? row.product, lot: row.lot, expiry_date: row.exp ?? row.expiry_date, quantity: row.qty ?? row.quantity, unit: row.unit, sector: row.sector })),
+          catalog_rows_checked: catalog.length, catalog_total_rows: storeRows.length,
+          search_complete: storeRows.length <= catalog.length, writes_data: false,
         });
       }
       case "inventory.compare_count": {
