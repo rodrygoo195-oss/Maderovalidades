@@ -86,20 +86,47 @@ Deno.serve(async (request: Request) => {
         return reply(200, { ok: true, intent, store_code: storeCode, expected: raw.expected, counted: raw.counted, variance: round(variance), variance_percent: raw.expected === 0 ? null : round((variance / raw.expected) * 100), baseline_zero: raw.expected === 0, writes_data: false });
       }
       case "waste.summarize": {
-        if (!Array.isArray(raw.records) || raw.records.length > 1000) return reply(422, { error: "records deve ser uma lista de até 1000 itens." });
+        // Read the canonical, store-scoped movement snapshot through the caller's
+        // JWT. RLS on mc_operational_state remains the authorization boundary.
+        const { data: movementState, error: movementError } = await supabase
+          .from("mc_operational_state")
+          .select("payload")
+          .eq("store_code", storeCode)
+          .eq("module", "movements")
+          .limit(1)
+          .maybeSingle();
+        if (movementError) return reply(503, { error: "Não foi possível consultar os desperdícios sincronizados da unidade." });
+        const movements = Array.isArray(movementState?.payload) ? movementState.payload : [];
+        if (movements.length > 5000) return reply(422, { error: "O histórico excede o limite de análise de 5.000 movimentações." });
         const groups = new Map<string, { quantity: number; cost: number; records: number }>();
-        for (const item of raw.records) {
-          if (!isRecord(item) || typeof item.reason !== "string" || !item.reason.trim() || !finiteNonNegative(item.quantity) || !finiteNonNegative(item.cost)) return reply(422, { error: "Cada registro precisa de reason, quantity e cost válidos." });
-          const key = item.reason.trim().slice(0, 80);
-          const current = groups.get(key) ?? { quantity: 0, cost: 0, records: 0 };
-          current.quantity += item.quantity; current.cost += item.cost; current.records += 1; groups.set(key, current);
+        let totalQuantity = 0;
+        let totalCost = 0;
+        let totalRecords = 0;
+        for (const item of movements) {
+          if (!isRecord(item) || item.type !== "DESCARTE" || item.store !== storeCode) continue;
+          const quantity = Number(item.qty);
+          const cost = Number(item.value);
+          if (!Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(cost) || cost < 0) {
+            return reply(503, { error: "Foi encontrado um lançamento de desperdício inválido. Revise os registros da unidade." });
+          }
+          const reason = typeof item.reason === "string" && item.reason.trim()
+            ? item.reason.trim().slice(0, 80)
+            : "Descarte de lote";
+          const current = groups.get(reason) ?? { quantity: 0, cost: 0, records: 0 };
+          current.quantity += quantity;
+          current.cost += cost;
+          current.records += 1;
+          groups.set(reason, current);
+          totalQuantity += quantity;
+          totalCost += cost;
+          totalRecords += 1;
         }
         return reply(200, {
-          ok: true, intent, store_code: storeCode, source: "caller_supplied_records",
+          ok: true, intent, store_code: storeCode, source: "mc_operational_state.movements",
           by_reason: Array.from(groups, ([reason, value]) => ({ reason, quantity: round(value.quantity), cost: round(value.cost), records: value.records })),
-          total_records: raw.records.length,
-          total_quantity: round(Array.from(groups.values()).reduce((sum, value) => sum + value.quantity, 0)),
-          total_cost: round(Array.from(groups.values()).reduce((sum, value) => sum + value.cost, 0)),
+          total_records: totalRecords,
+          total_quantity: round(totalQuantity),
+          total_cost: round(totalCost),
           writes_data: false,
         });
       }
