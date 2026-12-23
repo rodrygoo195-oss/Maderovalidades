@@ -53,7 +53,7 @@ assert.match(html, /Risco de duplicidade:/);
 assert.match(html, /Urgência:/);
 assert.match(html, /Ação sugerida:/);
 assert.match(html, /A leitura não altera estoque nem grava lotes/);
-assert.match(html, /return filled\\.length > 0;/, 'OCR success beep must require at least one safely extracted field');
+assert.match(html, /return filled\.length > 0;/, 'OCR success beep must require at least one safely extracted field');
 assert.match(html, /id="dash-recent-activity"/);
 assert.doesNotMatch(html, /id="nav-receive"|id="nav-inventory"|id="nav-admin"/);
 for (const asset of sw.match(/'\/Maderovalidades\/[^']+'/g) ?? []) {
