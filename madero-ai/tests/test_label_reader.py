@@ -175,6 +175,20 @@ class LabelReaderTests(unittest.TestCase):
         self.assertIsNone(result["expiry_date"])
         self.assertIn("fora da faixa aceita", result["notes"])
 
+    def test_rejects_9999_when_date_is_on_line_after_expiry_label(self):
+        result = extract_fields([
+            {"text": "VALIDADE:", "confidence": 0.99},
+            {"text": "01/01/9999", "confidence": 0.99},
+        ])
+        self.assertIsNone(result["expiry_date"])
+        self.assertIn("fora da faixa aceita", result["notes"])
+
+    def test_accepts_expiry_year_boundaries(self):
+        for raw, expected in [("01/01/2000", "2000-01-01"), ("31/12/9998", "9998-12-31")]:
+            with self.subTest(raw=raw):
+                result = extract_fields([{"text": f"VALIDADE {raw}", "confidence": 0.99}])
+                self.assertEqual(result["expiry_date"], expected)
+
     def test_rejects_expiry_year_before_2000(self):
         result = extract_fields([
             {"text": "PRODUTO X", "confidence": 0.99},
