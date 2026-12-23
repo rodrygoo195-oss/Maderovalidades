@@ -3,7 +3,7 @@
 <head>
   <link rel="manifest" href="./manifest.json" />
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Madero Control</title>
   <meta name="theme-color" content="#c99a3b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -501,27 +501,7 @@
       .stock-legend strong{font-size:9px}
     }
 
-        /* TABLET — navegação horizontal com espaço de conteúdo integral */
-    @media (min-width: 761px) and (max-width: 900px) {
-      .reference-sidebar {
-        position: sticky; top: 0; left: auto; right: auto; bottom: auto;
-        z-index: 40; width: 100%; height: auto; padding: 10px 14px;
-        border-right: 0; border-bottom: 1px solid rgba(201,154,59,.42);
-        background: rgba(8,8,8,.98); overflow: hidden;
-      }
-      .sidebar-brand { display: none; }
-      .sidebar-menu { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-      .sidebar-menu::-webkit-scrollbar { display: none; }
-      .sidebar-link { flex: 0 0 auto; min-height: 42px; padding: 0 13px; gap: 8px; font-size: 12px; white-space: nowrap; }
-      .sidebar-link span { width: auto; font-size: 17px; }
-      .sidebar-signature,.sidebar-version { display: none; }
-      .topbar { position: relative; top: auto; z-index: 10; margin-left: 0; padding: 12px 18px; }
-      .container { margin-left: 0; width: 100%; max-width: none; padding: 18px 20px 28px; }
-      #multi-store-bar { margin-left: 0; }
-      body { padding-bottom: 20px; }
-    }
-\n  
-  </style>
+    </style>
 </head>
 <body>
 
