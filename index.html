@@ -552,11 +552,10 @@
       <input id="gate-password" type="password" placeholder="Sua senha" autocomplete="current-password" />
       <div class="sub" style="margin-top:6px;">Acesso individual. O cargo e as lojas serão carregados das permissões aprovadas no Supabase.</div>
       <button class="btn btn-block" style="margin-top:14px;" onclick="enterSystem()">ENTRAR COM E-MAIL</button>
-      <button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="createAccount()">CRIAR CONTA</button>
-      <button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="submitAccessRequest()">SOLICITAR ACESSO À LOJA</button>
+      <button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="createAccount()">CRIAR CONTA COM CONVITE</button>
       <div class="card-soft" style="margin-top:12px;text-align:left;">
-        <strong>Tenho um convite</strong>
-        <div class="sub" style="margin-top:4px;">Entre com seu e-mail e senha; depois informe o código recebido.</div>
+        <strong>Acesso exclusivo por convite</strong>
+        <div class="sub" style="margin-top:4px;">Use o e-mail para o qual o ADM enviou o convite. Crie sua conta com o código recebido, confirme o e-mail e depois entre para concluir a validação.</div>
         <label for="invite-accept-code">Código do convite</label>
         <input id="invite-accept-code" autocomplete="one-time-code" placeholder="Cole o código de 32 caracteres" />
         <button class="btn btn-block" style="margin-top:8px;" onclick="acceptInviteFromGate()">VALIDAR CONVITE E SOLICITAR ACESSO</button>
@@ -1704,12 +1703,19 @@
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
       const password = document.getElementById('gate-password').value;
       const fullName = document.getElementById('gate-actor').value.trim();
-      if (!email || !password || !fullName) return authMessage('Informe nome, e-mail e senha.');
+      const code = document.getElementById('invite-accept-code').value.trim();
+      if (!email || !password || !fullName || !code) return authMessage('Informe nome, e-mail, senha e código do convite.');
       const passwordIssues = validateMaderoPassword(password);
       if (passwordIssues.length) return authMessage('A senha precisa conter: ' + passwordIssues.join(', ') + '.');
+
+      authMessage('Validando convite...');
+      const { data: invite, error: inviteError } = await sb.rpc('mc_validate_invite', { p_email: email, p_code: code });
+      if (inviteError) return authMessage('Não foi possível validar o convite: ' + inviteError.message);
+      if (!invite?.success) return authMessage(invite?.message || 'Convite inválido.');
+
       const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
       if (error) return authMessage(error.message);
-      authMessage('Conta criada. Confirme o e-mail recebido antes de entrar e solicitar acesso.');
+      authMessage('Conta criada. Confirme o e-mail recebido. Depois entre com este e-mail e senha e valide o mesmo código para concluir o acesso.');
     }
 
     async function resetPassword() {
@@ -1733,23 +1739,6 @@
       const message = data?.message || (data?.success ? 'Convite aceito. Sua solicitação foi enviada para aprovação.' : 'Não foi possível concluir o convite.');
       authMessage(message);
       if (data?.success) document.getElementById('invite-accept-code').value = '';
-    }
-
-    async function submitAccessRequest() {
-      if (!sb) return authMessage('Conexao com Supabase indisponivel.');
-      const { data: sessionData } = await sb.auth.getSession();
-      if (!sessionData?.session) return authMessage('Entre com sua conta confirmada antes de solicitar acesso.');
-      const code = document.getElementById('gate-code').value.trim().toUpperCase();
-      const hit = lookupStore(code);
-      const fullName = document.getElementById('gate-actor').value.trim();
-      const role = 'coordenador'; // cargo definitivo será atribuído pelo ADM após aprovação
-      if (!hit) return authMessage('Informe um codigo de loja valido.');
-      if (!fullName) return authMessage('Informe seu nome completo.');
-      if (role === 'administrativo') return authMessage('O cargo Administrativo e concedido exclusivamente pelo ADM.');
-      const { data, error } = await sb.rpc('mc_submit_access_request', {
-        p_full_name: fullName, p_store_code: hit.code, p_requested_role: role
-      });
-      authMessage(error ? error.message : (data?.message || 'Solicitacao enviada para aprovacao.'));
     }
 
     async function loadAuthorizedProfile(user) {
