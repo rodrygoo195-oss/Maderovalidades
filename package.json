@@ -10,5 +10,11 @@
     "@capacitor/assets": "4.0.0",
     "@capacitor/cli": "8.7.2",
     "sharp": "0.35.6"
+  },
+  "overrides": {
+    "@capacitor/assets": {
+      "node-html-parser": "9.0.22"
+    },
+    "plist": "5.2.2"
   }
 }
