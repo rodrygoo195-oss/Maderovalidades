@@ -1708,14 +1708,12 @@
       const passwordIssues = validateMaderoPassword(password);
       if (passwordIssues.length) return authMessage('A senha precisa conter: ' + passwordIssues.join(', ') + '.');
 
-      authMessage('Validando convite...');
-      const { data: invite, error: inviteError } = await sb.rpc('mc_validate_invite', { p_email: email, p_code: code });
-      if (inviteError) return authMessage('Não foi possível validar o convite: ' + inviteError.message);
-      if (!invite?.success) return authMessage(invite?.message || 'Convite inválido.');
-
+      authMessage('Verificando se este e-mail possui convite ativo...');
+      // O trigger no banco bloqueia a criação de qualquer usuário sem convite
+      // pendente para o mesmo e-mail. O código é consumido/validado após login.
       const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
       if (error) return authMessage(error.message);
-      authMessage('Conta criada. Confirme o e-mail recebido. Depois entre com este e-mail e senha e valide o mesmo código para concluir o acesso.');
+      authMessage('Conta criada para o e-mail convidado. Confirme o e-mail recebido. Depois entre com este e-mail e senha e informe o código para concluir o acesso.');
     }
 
     async function resetPassword() {
