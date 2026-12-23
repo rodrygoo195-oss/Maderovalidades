@@ -707,11 +707,24 @@
             📷 Leitura inteligente da etiqueta (IA visual)
           </div>
           <input id="labelPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanLabelPhoto(event)" />
-          <button type="button" id="btnScanLabel" class="btn btn-sm btn-block" style="background:#2563eb;" onclick="document.getElementById('labelPhotoInput').click()">
-            Tirar foto da etiqueta
+          <button type="button" id="btnScanLabel" class="btn btn-sm btn-block" style="background:#2563eb;" onclick="startLabelScanner()">
+            📷 Abrir leitor de etiquetas
           </button>
           <div id="ocrStatus" class="sub" style="margin-top:6px;">Fotografe a etiqueta inteira, com boa luz e sem reflexo. A IA identifica validade e lote.</div>
           <img id="labelPreview" alt="Prévia da etiqueta" class="hidden" style="width:100%;max-height:180px;object-fit:contain;margin-top:8px;border-radius:8px;" />
+          <div id="labelScanner" class="hidden" style="position:fixed;inset:0;z-index:100;background:#05080d;padding:16px;overflow:auto;">
+            <div style="max-width:560px;margin:0 auto;">
+              <div class="row" style="margin-bottom:12px;"><strong>Leitor de etiquetas</strong><button type="button" class="btn btn-sm btn-ghost" onclick="stopLabelScanner()">Fechar</button></div>
+              <div style="position:relative;background:#000;border:2px solid #d99a26;border-radius:14px;overflow:hidden;aspect-ratio:4/3;">
+                <video id="labelScannerVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain;"></video>
+                <div style="position:absolute;inset:12%;border:2px solid rgba(255,255,255,.9);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.18);pointer-events:none;"></div>
+              </div>
+              <p class="sub" style="margin:10px 0;">Enquadre a etiqueta inteira dentro da moldura, mantenha o celular firme e toque em Ler etiqueta.</p>
+              <button type="button" id="btnCaptureLabel" class="btn btn-block" onclick="captureLabelFrame()">🔊 Ler etiqueta</button>
+              <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="document.getElementById('labelPhotoInput').click()">Escolher foto da etiqueta</button>
+              <p id="labelScannerStatus" class="sub" style="margin-top:10px;" aria-live="polite">A câmera está pronta para enquadrar a etiqueta.</p>
+            </div>
+          </div>
           <div id="labelAiAgents" class="sub" style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(15,23,42,.45);" aria-live="polite">4 IAs especializadas: leitura visual, conferência independente, análise de estoque e validade/FEFO.</div>
         </div>
 
@@ -2572,6 +2585,63 @@
       ectx.drawImage(bitmap, 0, 0, w, h);
       bitmap.close?.();
       return { image_base64: original, enhanced_image_base64: enhancedCanvas.toDataURL('image/jpeg', 0.94).split(',')[1], mime_type: 'image/jpeg' };
+    }
+    let labelScannerStream = null;
+    function labelScanBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx(), osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = 880; gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+        osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.17);
+        osc.onended = () => ctx.close();
+      } catch (_) {}
+    }
+    async function startLabelScanner() {
+      const modal = document.getElementById('labelScanner');
+      const video = document.getElementById('labelScannerVideo');
+      const status = document.getElementById('labelScannerStatus');
+      if (!navigator.mediaDevices?.getUserMedia) {
+        status.textContent = 'Câmera ao vivo indisponível neste navegador. Use Escolher foto da etiqueta.';
+        modal.classList.remove('hidden'); return;
+      }
+      modal.classList.remove('hidden');
+      try {
+        labelScannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        video.srcObject = labelScannerStream;
+        await video.play();
+        status.textContent = 'Câmera pronta. Enquadre somente a etiqueta e toque em Ler etiqueta.';
+      } catch (err) {
+        status.textContent = 'Não foi possível abrir a câmera (' + (err.message || 'permissão não concedida') + '). Use Escolher foto da etiqueta.';
+      }
+    }
+    function stopLabelScanner() {
+      if (labelScannerStream) labelScannerStream.getTracks().forEach(track => track.stop());
+      labelScannerStream = null;
+      const video = document.getElementById('labelScannerVideo');
+      if (video) video.srcObject = null;
+      document.getElementById('labelScanner')?.classList.add('hidden');
+    }
+    async function captureLabelFrame() {
+      const video = document.getElementById('labelScannerVideo');
+      const button = document.getElementById('btnCaptureLabel');
+      const status = document.getElementById('labelScannerStatus');
+      if (!video || !video.videoWidth) { status.textContent = 'Aguarde a câmera iniciar ou escolha uma foto.'; return; }
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 2600 / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+      if (!blob) { status.textContent = 'Não foi possível capturar a imagem. Tente novamente.'; return; }
+      const file = new File([blob], 'etiqueta-camera.jpg', { type: 'image/jpeg' });
+      button.disabled = true; status.textContent = 'Lendo a etiqueta...';
+      try {
+        await scanLabelPhoto({ target: { files: [file], value: '' } });
+        labelScanBeep();
+        status.textContent = document.getElementById('ocrStatus')?.textContent || 'Leitura concluída. Confira os campos.';
+      } finally { button.disabled = false; }
     }
     async function scanLabelPhoto(event) {
       const file = event.target.files?.[0];
