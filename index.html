@@ -2146,7 +2146,7 @@
     }
 
     function parseCashAmount(value) {
-      let raw = String(value ?? '').trim().replace(/\s/g, '').replace(/^R\\$/i, '');
+      let raw = String(value ?? '').trim().replace(/\s/g, '').replace(/^R\$/i, '');
       if (!raw) return NaN;
       if (raw.includes(',') && raw.includes('.')) raw = raw.replace(/\./g, '').replace(',', '.');
       else if (raw.includes(',')) raw = raw.replace(',', '.');
