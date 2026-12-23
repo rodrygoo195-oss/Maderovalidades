@@ -62,7 +62,9 @@ jobs:
           fi
           docker exec madero-ai-ci python -c 'from PIL import Image; from app.label_reader import PaddleOCREngine; lines = PaddleOCREngine().read(Image.new("RGB", (640, 480), "white")); assert isinstance(lines, list); print("PaddleOCR real inference smoke test: OK; lines:", len(lines))'
           docker rm -f madero-ai-ci
-      - name: Type-check Supabase Edge Function
-        run: deno check supabase/functions/read-label/index.ts
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check supabase/functions/madero-ai-tools/index.ts
+          deno check supabase/functions/read-label/index.ts
       - name: Run existing Madero Control smoke tests
         run: node tests/smoke-check.mjs
