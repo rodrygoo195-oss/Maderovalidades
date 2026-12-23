@@ -167,6 +167,22 @@ class LabelReaderTests(unittest.TestCase):
         ])
         self.assertEqual(result["expiry_date"], "2050-01-01")
 
+    def test_rejects_expiry_year_9999(self):
+        result = extract_fields([
+            {"text": "PRODUTO X", "confidence": 0.99},
+            {"text": "VALIDADE 01/01/9999", "confidence": 0.99},
+        ])
+        self.assertIsNone(result["expiry_date"])
+        self.assertIn("fora da faixa aceita", result["notes"])
+
+    def test_rejects_expiry_year_before_2000(self):
+        result = extract_fields([
+            {"text": "PRODUTO X", "confidence": 0.99},
+            {"text": "VALIDADE 01/01/1999", "confidence": 0.99},
+        ])
+        self.assertIsNone(result["expiry_date"])
+        self.assertIn("fora da faixa aceita", result["notes"])
+
     def test_product_extraction_skips_madero_brand_and_supplier_fields(self):
         result = extract_fields([
             {"text": "MADERO", "confidence": 0.99},
