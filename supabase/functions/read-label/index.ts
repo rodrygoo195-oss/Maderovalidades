@@ -17,7 +17,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json(405, { error: "Método não permitido." });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const aiUrl = Deno.env.get("MADERO_AI_URL");
   const aiKey = Deno.env.get("MADERO_AI_API_KEY");
   if (!supabaseUrl || !anonKey || !aiUrl || !aiKey) {
