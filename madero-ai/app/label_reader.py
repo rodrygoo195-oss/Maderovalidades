@@ -134,7 +134,9 @@ def _extract_labelled_date(lines: list[OCRLine], label_pattern: re.Pattern[str])
         for raw in raw_dates:
             normalised = _normalise_date(raw)
             if normalised:
-                candidates.append((normalised, score))
+                year = date.fromisoformat(normalised).year
+                if 2000 <= year <= 9998:
+                    candidates.append((normalised, score))
     unique = {value for value, _ in candidates}
     if len(unique) != 1:
         return None, 0.0
@@ -176,6 +178,17 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
     product_conf = min(product_candidates[0].confidence, 0.70) if product_candidates else 0.0
 
     warnings: list[str] = []
+    invalid_expiry_year = False
+    for line in lines:
+        if DATE_LABEL_PATTERN.search(line.text):
+            for raw in DATE_PATTERN.findall(line.text):
+                normalised = _normalise_date(raw)
+                if normalised:
+                    year = date.fromisoformat(normalised).year
+                    if year < 2000 or year == 9999:
+                        invalid_expiry_year = True
+    if invalid_expiry_year:
+        warnings.append("Ano da validade fora da faixa aceita (2000 a 9998); confira a etiqueta.")
     if not expiry:
         warnings.append("Validade não identificada com segurança; informe manualmente.")
     if len({value for value, _ in lot_candidates}) > 1:
