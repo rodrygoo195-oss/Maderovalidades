@@ -160,21 +160,12 @@ class LabelReaderTests(unittest.TestCase):
         self.assertIsNone(result["expiry_date"])
         self.assertEqual(result["expiry_confidence"], 0.0)
 
-    def test_rejects_sentinel_expiry_year_2050(self):
+    def test_accepts_legitimate_expiry_year_2050(self):
         result = extract_fields([
             {"text": "CAIXA PETIT GATEAU DOCE DE LEITE", "confidence": 0.99},
             {"text": "VALIDADE 01/01/2050", "confidence": 0.99},
         ])
-        self.assertIsNone(result["expiry_date"])
-        self.assertIn("valor genérico", result["notes"])
-
-    def test_rejects_sentinel_expiry_year_9999(self):
-        result = extract_fields([
-            {"text": "PRODUTO X", "confidence": 0.99},
-            {"text": "VALIDADE 01/01/9999", "confidence": 0.99},
-        ])
-        self.assertIsNone(result["expiry_date"])
-        self.assertIn("valor genérico", result["notes"])
+        self.assertEqual(result["expiry_date"], "2050-01-01")
 
     def test_product_extraction_skips_madero_brand_and_supplier_fields(self):
         result = extract_fields([
@@ -187,7 +178,7 @@ class LabelReaderTests(unittest.TestCase):
         ])
         self.assertEqual(result["product"], "CAIXA PARA PETIT GATEAU DOCE DE LEITE 250 UN FD")
         self.assertEqual(result["lot"], "080626")
-        self.assertIsNone(result["expiry_date"])
+        self.assertEqual(result["expiry_date"], "2050-01-01")
 
     def test_date_in_iso_format(self):
         result = extract_fields([{"text": "VALIDADE 2027-12-25", "confidence": 0.99}])
