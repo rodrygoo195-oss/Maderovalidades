@@ -76,6 +76,44 @@ const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 const duplicates = ids.filter((id, i) => ids.indexOf(id) !== i);
 assert.deepEqual([...new Set(duplicates)], [], 'HTML IDs must be unique');
 
+// KPI scoring regression tests: the dashboard and final score must share the same capped points.
+const kpiStart = html.indexOf('function parseKpiNumber');
+const kpiEnd = html.indexOf('function renderDashboard', kpiStart);
+assert.ok(kpiStart >= 0 && kpiEnd > kpiStart, 'KPI calculation functions must exist before the dashboard');
+const kpiFunctions = html.slice(kpiStart, kpiEnd);
+const kpiContext = {
+  KPI_SCHEMA: [
+    { id: 'qualidade', max: 59, items: [
+      { key: 'reclamacoes' }, { key: 'detratores' }, { key: 'check' }
+    ] },
+    { id: 'rh', max: 41, items: [{ key: 'people' }] },
+    { id: 'estoque', max: 25, items: [{ key: 'stock_a' }, { key: 'stock_b' }] },
+    { id: 'delivery', max: 115, items: [
+      { key: 'packed' }, { key: 'route' }, { key: 'cancel' }, { key: 'platform' }, { key: 'rating' }
+    ] }
+  ]
+};
+vm.runInNewContext(kpiFunctions + '\nthis.kpiFns = { computeKpisStrict, computeKpiPillarScore };', kpiContext);
+const sampleKpis = {
+  qualidade: { reclamacoes: { ating: '20' }, detratores: { ating: '30' }, check: { ating: '10,5' } },
+  rh: { people: { ating: '50' } },
+  estoque: { stock_a: { ating: '20' }, stock_b: { ating: '20' } },
+  delivery: {
+    packed: { ating: '20' }, route: { ating: '26' }, cancel: { ating: '28' },
+    platform: { ating: '25' }, rating: { ating: '10' }
+  }
+};
+const kpiResult = JSON.parse(JSON.stringify(kpiContext.kpiFns.computeKpisStrict(sampleKpis)));
+assert.deepEqual(kpiResult, { base: 106.5, mult: 1.09, final: 116.1 });
+assert.equal(kpiContext.kpiFns.computeKpiPillarScore('qualidade', sampleKpis), 40.5,
+  'Quality must use the greater of complaints/detractors, not sum both');
+assert.equal(kpiContext.kpiFns.computeKpiPillarScore('rh', sampleKpis), 41,
+  'Pillar points must respect the configured cap');
+assert.match(html, /computeKpiPillarScore\(p\.id,kpiRec\.pillars\|\|\{\}\)/,
+  'Dashboard chart must reuse the same pillar scoring function');
+assert.doesNotMatch(html, /vals\.reduce\(\(a,b\)=>a\+b,0\)\/vals\.length/,
+  'Dashboard must not average raw indicator values');
+
 console.log('Madero Control smoke tests: OK');
 console.log(`Inline scripts syntax-checked: ${inlineScripts.length}`);
 console.log(`Unique HTML IDs checked: ${ids.length}`);
