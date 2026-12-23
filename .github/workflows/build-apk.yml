@@ -26,8 +26,22 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+
       - name: Instalar dependências Node
         run: npm install
+
+      - name: Auditar dependências npm (relatório diagnóstico)
+        if: always()
+        run: |
+          npm audit --json > npm-audit.json || true
+          node <<'NODE'
+          const fs = require('fs');
+          let report = {};
+          try { report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8')); } catch {}
+          const counts = report.metadata?.vulnerabilities || {};
+          const line = `### Auditoria npm\\n- Total: ${counts.total ?? 'indisponível'}\\n- Críticas: ${counts.critical ?? 'n/d'} | Altas: ${counts.high ?? 'n/d'} | Moderadas: ${counts.moderate ?? 'n/d'} | Baixas: ${counts.low ?? 'n/d'}\\n`;
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line);
+          NODE
 
       - name: Gerar ícones PWA e preparar pasta www
         run: |
@@ -57,11 +71,23 @@ jobs:
             npx capacitor-assets generate --android
           fi
 
+      - name: Configurar cache do Gradle
+        uses: gradle/actions/setup-gradle@v6
+
       - name: Compilar APK de Debug
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Salvar relatório de auditoria npm
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: madero-npm-audit
+          path: npm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Salvar APK para download
         uses: actions/upload-artifact@v4
