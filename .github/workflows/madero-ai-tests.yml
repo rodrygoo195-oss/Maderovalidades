@@ -1,0 +1,72 @@
+name: Madero AI Tests
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "madero-ai/**"
+      - "supabase/functions/read-label/**"
+      - "supabase/functions/madero-ai-tools/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/madero-ai-tests.yml"
+      - "tests/smoke-check.mjs"
+      - "index.html"
+  push:
+    branches: ["main"]
+    paths:
+      - "madero-ai/**"
+      - "supabase/functions/read-label/**"
+      - ".github/workflows/madero-ai-tests.yml"
+      - "tests/smoke-check.mjs"
+      - "index.html"
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: madero-ai/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Install test dependencies
+        run: python -m pip install -r madero-ai/requirements-dev.txt
+      - name: Run Madero AI unit and API tests
+        working-directory: madero-ai
+        run: python -m unittest discover -s tests -v
+      - name: Compile Python modules
+        run: python -m compileall -q madero-ai/app
+      - name: Build Madero AI container image
+        run: docker build --tag madero-ai-ci ./madero-ai
+      - name: Smoke-test container startup, health endpoint and real OCR inference
+        run: |
+          docker run -d --name madero-ai-ci -p 8080:8080 -e MADERO_AI_API_KEY=ci-secret madero-ai-ci
+          healthy=false
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/health; then
+              healthy=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$healthy" != "true" ]; then
+            docker logs madero-ai-ci
+            docker rm -f madero-ai-ci
+            exit 1
+          fi
+          docker exec madero-ai-ci python -c 'from PIL import Image; from app.label_reader import PaddleOCREngine; lines = PaddleOCREngine().read(Image.new("RGB", (640, 480), "white")); assert isinstance(lines, list); print("PaddleOCR real inference smoke test: OK; lines:", len(lines))'
+          docker rm -f madero-ai-ci
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check supabase/functions/madero-ai-tools/index.ts
+          deno check supabase/functions/read-label/index.ts
+      - name: Run existing Madero Control smoke tests
+        run: node tests/smoke-check.mjs

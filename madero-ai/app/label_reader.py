@@ -1,0 +1,351 @@
+"""Conservative label OCR and structured extraction for Madero AI.
+
+The OCR engine is deliberately injected so unit tests do not download model weights.
+Only explicitly labelled dates/lots are auto-filled; ambiguous values remain null.
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import io
+import re
+from dataclasses import dataclass
+from datetime import date
+from typing import Any, Protocol
+
+from PIL import Image, UnidentifiedImageError
+
+MAX_IMAGE_BYTES = 12 * 1024 * 1024
+ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
+DATE_PATTERN = re.compile(r"(?<!\d)(\d{2}[./-]\d{2}[./-]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)")
+LOT_PATTERN = re.compile(r"\b(?:LOTE|LOT)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9./_-]{2,})\b|\bL\s*[:#]\s*([A-Z0-9][A-Z0-9./_-]{2,})\b", re.I)
+DATE_LABEL_PATTERN = re.compile(r"\b(?:VALIDADE|VENC(?:IMENTO)?|VAL\.?|EXP(?:IRY|\.)?)\b", re.I)
+MFG_LABEL_PATTERN = re.compile(r"\b(?:FABRICA(?:C|Ç)(?:A|Ã)O|FAB\.?|MFG|PRODU(?:C|Ç)(?:A|Ã)O)\b", re.I)
+NOISE_PATTERN = re.compile(r"\b(?:VALIDADE|VENCIMENTO|FABRICA|LOTE|LOT|PESO|PESO LIQ|CNPJ|SIF|ANVISA|CONSERVAR|TEMPERATURA|INGREDIENTES)\b", re.I)
+
+
+class OCREngine(Protocol):
+    def read(self, image: Image.Image) -> list[dict[str, Any]]: ...
+
+
+@dataclass(frozen=True)
+class OCRLine:
+    text: str
+    confidence: float
+
+
+class PaddleOCREngine:
+    """Lazy-loaded PaddleOCR 3.x adapter; model weights download on first inference."""
+
+    def __init__(self) -> None:
+        from paddleocr import PaddleOCR  # type: ignore[import-not-found]
+        self._engine = PaddleOCR(
+            lang="pt",
+            use_doc_orientation_classify=False,
+            use_doc_unwarping=False,
+            use_textline_orientation=False,
+            engine="paddle",
+        )
+
+    def read(self, image: Image.Image) -> list[dict[str, Any]]:
+        import numpy as np
+        result = self._engine.predict(input=np.asarray(image.convert("RGB")))
+        lines: list[dict[str, Any]] = []
+        for page in result or []:
+            payload = page.json if hasattr(page, "json") else page
+            if callable(payload):
+                payload = payload()
+            if isinstance(payload, dict):
+                payload = payload.get("res", payload)
+            if not isinstance(payload, dict):
+                continue
+            texts = payload.get("rec_texts") or []
+            scores = payload.get("rec_scores") or []
+            for index, text in enumerate(texts):
+                score = scores[index] if index < len(scores) else 0.0
+                lines.append({"text": str(text), "confidence": float(score)})
+        return lines
+
+
+def decode_image(image_base64: str, mime_type: str) -> Image.Image:
+    if mime_type.lower() not in ALLOWED_MIME_TYPES:
+        raise ValueError("Formato de imagem não suportado.")
+    try:
+        raw = base64.b64decode(image_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("Imagem inválida.") from exc
+    if not raw or len(raw) > MAX_IMAGE_BYTES:
+        raise ValueError("Imagem vazia ou maior que 12 MB.")
+    try:
+        # Inspect dimensions before decoding pixels to avoid oversized-image memory spikes.
+        probe = Image.open(io.BytesIO(raw))
+        probe.verify()
+        image = Image.open(io.BytesIO(raw))
+        width, height = image.size
+        if width < 160 or height < 80:
+            raise ValueError("Imagem muito pequena para leitura confiável.")
+        if width * height > 24_000_000:
+            raise ValueError("Resolução acima do limite de segurança.")
+        from PIL import ImageOps
+        image = ImageOps.exif_transpose(image).convert("RGB")
+    except ValueError:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("Arquivo enviado não é uma imagem válida ou excede os limites de segurança.") from exc
+    return image
+
+
+def _normalise_date(value: str) -> str | None:
+    value = value.strip().replace(".", "/").replace("-", "/")
+    try:
+        parts = value.split("/")
+        if len(parts) != 3:
+            return None
+        if len(parts[0]) == 4:
+            parsed = date(int(parts[0]), int(parts[1]), int(parts[2]))
+        else:
+            # Brazilian label convention: DD/MM/YYYY.
+            parsed = date(int(parts[2]), int(parts[1]), int(parts[0]))
+        return parsed.isoformat()
+    except (ValueError, TypeError):
+        return None
+
+
+def _extract_labelled_date(lines: list[OCRLine], label_pattern: re.Pattern[str]) -> tuple[str | None, float]:
+    candidates: list[tuple[str, float]] = []
+    for index, line in enumerate(lines):
+        if not label_pattern.search(line.text):
+            continue
+        # Date can be printed on the same line or the immediately following line.
+        text = line.text
+        score = line.confidence
+        # Read the next line only when the label line itself has no date.
+        if not DATE_PATTERN.search(text) and index + 1 < len(lines):
+            next_text = lines[index + 1].text
+            # Never borrow a date from the next field (e.g. VALIDADE followed by FABRICAÇÃO).
+            has_other_date_label = (
+                DATE_LABEL_PATTERN.search(next_text) is not None
+                or MFG_LABEL_PATTERN.search(next_text) is not None
+            )
+            if not has_other_date_label:
+                text += " " + next_text
+                score = min(score, lines[index + 1].confidence)
+        raw_dates = DATE_PATTERN.findall(text)
+        for raw in raw_dates:
+            normalised = _normalise_date(raw)
+            if normalised:
+                candidates.append((normalised, score))
+    unique = {value for value, _ in candidates}
+    if len(unique) != 1:
+        return None, 0.0
+    value = next(iter(unique))
+    confidence = min(score for candidate, score in candidates if candidate == value)
+    # OCR confidence alone is not semantic certainty; cap automatic fill at 0.94.
+    return value, round(min(confidence, 0.94), 4)
+
+
+def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
+    lines = [
+        OCRLine(str(item.get("text", "")).strip(), max(0.0, min(1.0, float(item.get("confidence", 0) or 0))))
+        for item in raw_lines
+        if str(item.get("text", "")).strip()
+    ]
+    full_text = "\n".join(line.text for line in lines)
+    mean_confidence = sum(line.confidence for line in lines) / len(lines) if lines else 0.0
+
+    expiry, expiry_conf = _extract_labelled_date(lines, DATE_LABEL_PATTERN)
+    manufacture, manufacture_conf = _extract_labelled_date(lines, MFG_LABEL_PATTERN)
+
+    lot_candidates: list[tuple[str, float]] = []
+    for line in lines:
+        for match in LOT_PATTERN.finditer(line.text):
+            lot_value = match.group(1) or match.group(2)
+            lot_candidates.append((lot_value.strip(" .,:;"), line.confidence))
+    lots = {value for value, _ in lot_candidates}
+    lot = next(iter(lots)) if len(lots) == 1 else None
+    lot_conf = min((score for value, score in lot_candidates if value == lot), default=0.0)
+
+    product_candidates = [
+        line for line in lines
+        if len(line.text) >= 4
+        and not DATE_PATTERN.search(line.text)
+        and not NOISE_PATTERN.search(line.text)
+        and not re.fullmatch(r"[\W\d_]+", line.text)
+    ]
+    product = product_candidates[0].text[:120] if product_candidates else None
+    product_conf = min(product_candidates[0].confidence, 0.70) if product_candidates else 0.0
+
+    warnings: list[str] = []
+    if not expiry:
+        warnings.append("Validade não identificada com segurança; informe manualmente.")
+    if len({value for value, _ in lot_candidates}) > 1:
+        warnings.append("Mais de um possível lote encontrado; confirme manualmente.")
+    if expiry and manufacture and manufacture > expiry:
+        warnings.append("Fabricação posterior à validade; datas não foram aceitas.")
+        expiry = manufacture = None
+        expiry_conf = manufacture_conf = 0.0
+
+    return {
+        "product": product,
+        "product_confidence": round(product_conf, 4),
+        "lot": lot,
+        "lot_confidence": round(lot_conf, 4),
+        "manufacture_date": manufacture,
+        "manufacture_confidence": manufacture_conf,
+        "expiry_date": expiry,
+        "expiry_confidence": expiry_conf,
+        "confidence": round(mean_confidence, 4),
+        "raw_text": full_text[:6000],
+        "notes": " ".join(warnings),
+        "agents": {
+            "label_verifier": {"conflicts": warnings},
+            "stock": {
+                "duplicate_risk": "requires_catalog_check",
+                "stock_note": "A IA não altera estoque nem cria lote automaticamente.",
+                "suggested_checks": ["Conferir produto e lote com o cadastro da unidade."],
+            },
+            "expiry": {
+                "urgency": "requires_date_confirmation",
+                "expiry_note": "A classificação FEFO depende da data confirmada.",
+                "recommended_action": "Confira a data na embalagem original.",
+            },
+        },
+        "requires_human_confirmation": True,
+        "engine": "paddleocr",
+    }
+
+
+
+def _normalise_catalog_text(value: Any) -> str:
+    return re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
+
+
+def _apply_context_agents(result: dict[str, Any], existing_products: list[dict[str, str]] | None) -> None:
+    """Add deterministic stock-catalog and expiry checks; never writes operational data."""
+    agents = result.setdefault("agents", {})
+    stock = agents.setdefault("stock", {})
+    expiry = agents.setdefault("expiry", {})
+
+    product = _normalise_catalog_text(result.get("product"))
+    lot = _normalise_catalog_text(result.get("lot"))
+    catalog = existing_products or []
+    if not product or existing_products is None:
+        stock.update({
+            "duplicate_risk": "not_assessed",
+            "stock_note": "Não foi possível comparar: produto não identificado ou catálogo indisponível.",
+            "suggested_checks": ["Conferir produto e lote manualmente no estoque da unidade."],
+        })
+    else:
+        matches = []
+        for item in catalog[:150]:
+            known_product = _normalise_catalog_text(item.get("product"))
+            known_lot = _normalise_catalog_text(item.get("lot"))
+            known_expiry = str(item.get("expiry_date") or "").strip()
+            same_product = product == known_product
+            same_lot = bool(lot and known_lot and lot == known_lot)
+            same_expiry = bool(result.get("expiry_date") and known_expiry == result["expiry_date"])
+            if same_product and (same_lot or same_expiry):
+                matches.append(item)
+        if matches:
+            risk = "possible_duplicate"
+            note = "Produto já aparece no catálogo com lote ou validade coincidente; confira antes de cadastrar."
+        else:
+            risk = "no_match_found"
+            note = "Nenhuma correspondência exata de produto com lote/validade foi encontrada no catálogo enviado."
+        stock.update({
+            "duplicate_risk": risk,
+            "stock_note": note,
+            "suggested_checks": ["Confirmar se o lote já está cadastrado antes de criar novo registro."],
+            "catalog_items_checked": min(len(catalog), 150),
+        })
+
+    expiry_date = result.get("expiry_date")
+    if not expiry_date:
+        expiry.update({
+            "urgency": "requires_date_confirmation",
+            "days_remaining": None,
+            "expiry_note": "A validade não foi identificada com segurança.",
+            "recommended_action": "Confira a data na embalagem original.",
+        })
+        return
+    try:
+        days = (date.fromisoformat(expiry_date) - date.today()).days
+    except (TypeError, ValueError):
+        expiry.update({
+            "urgency": "requires_date_confirmation",
+            "days_remaining": None,
+            "expiry_note": "A data reconhecida não pôde ser validada.",
+            "recommended_action": "Confira a data na embalagem original.",
+        })
+        return
+    if days < 0:
+        urgency, action = "expired", "Segregar o lote e seguir o procedimento da unidade."
+    elif days <= 3:
+        urgency, action = "critical_0_3_days", "Priorizar conferência imediata e aplicar FEFO."
+    elif days <= 7:
+        urgency, action = "warning_4_7_days", "Programar uso conforme FEFO e procedimento da unidade."
+    elif days <= 30:
+        urgency, action = "upcoming_8_30_days", "Acompanhar o lote no controle de validade."
+    else:
+        urgency, action = "ok_over_30_days", "Manter acompanhamento normal."
+    expiry.update({
+        "urgency": urgency,
+        "days_remaining": days,
+        "expiry_note": f"Validade reconhecida para {expiry_date}; classificação calculada a partir da data atual.",
+        "recommended_action": action,
+    })
+
+
+def analyse_image(
+    image_base64: str,
+    mime_type: str,
+    engine: OCREngine,
+    enhanced_image_base64: str | None = None,
+    existing_products: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    primary = extract_fields(engine.read(decode_image(image_base64, mime_type)))
+    if not enhanced_image_base64:
+        _apply_context_agents(primary, existing_products)
+        return primary
+
+    enhanced = extract_fields(engine.read(decode_image(enhanced_image_base64, mime_type)))
+    warnings = [value for value in [primary.get("notes"), enhanced.get("notes")] if value]
+    for field, confidence_field, threshold in [
+        ("product", "product_confidence", 0.97),
+        ("lot", "lot_confidence", 0.97),
+        ("manufacture_date", "manufacture_confidence", 0.97),
+        ("expiry_date", "expiry_confidence", 0.97),
+    ]:
+        left, right = primary.get(field), enhanced.get(field)
+        if left and right and left == right:
+            primary[confidence_field] = round(min(
+                float(primary.get(confidence_field, 0)),
+                float(enhanced.get(confidence_field, 0)),
+            ), 4)
+        elif left and right and left != right:
+            primary[field] = None
+            primary[confidence_field] = 0.0
+            warnings.append(f"As duas leituras divergiram no campo {field}; confirme manualmente.")
+        elif left or right:
+            candidate = primary if left else enhanced
+            if float(candidate.get(confidence_field, 0)) >= threshold:
+                primary[field] = candidate[field]
+                primary[confidence_field] = candidate[confidence_field]
+            else:
+                primary[field] = None
+                primary[confidence_field] = 0.0
+
+    primary["confidence"] = round(min(
+        float(primary.get("confidence", 0)),
+        float(enhanced.get("confidence", 0)),
+    ), 4)
+    primary["notes"] = " ".join(dict.fromkeys(warnings))
+    primary["agents"]["label_verifier"]["conflicts"] = list(dict.fromkeys(
+        primary["agents"]["label_verifier"].get("conflicts", [])
+        + enhanced["agents"]["label_verifier"].get("conflicts", [])
+        + [w for w in warnings if "divergiram" in w]
+    ))
+    primary["requires_human_confirmation"] = True
+    primary["image_variants_compared"] = 2
+    _apply_context_agents(primary, existing_products)
+    return primary

@@ -1,0 +1,139 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const validIsoDate = (value: unknown): value is string => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const finiteNonNegative = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+const round = (value: number) => Math.round((value + Number.EPSILON) * 10000) / 10000;
+const saoPauloDate = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (request.method !== "POST") return reply(405, { error: "Método não permitido." });
+  const authorization = request.headers.get("Authorization") ?? "";
+  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!tokenMatch) return reply(401, { error: "Autenticação necessária." });
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const apiKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (!supabaseUrl || !apiKey) return reply(503, { error: "Configuração Supabase indisponível." });
+  const supabase = createClient(supabaseUrl, apiKey, {
+    global: { headers: { Authorization: `Bearer ${tokenMatch[1]}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: authData, error: authError } = await supabase.auth.getUser(tokenMatch[1]);
+  if (authError || !authData.user) return reply(401, { error: "Sessão inválida." });
+  let raw: unknown;
+  try { raw = await request.json(); } catch { return reply(400, { error: "JSON inválido." }); }
+  if (!isRecord(raw)) return reply(400, { error: "O corpo deve ser um objeto JSON." });
+  const storeCode = typeof raw.store_code === "string" ? raw.store_code.trim() : "";
+  const intent = typeof raw.intent === "string" ? raw.intent : "";
+  if (!storeCode || storeCode.length > 12) return reply(422, { error: "Código da unidade inválido." });
+  const { data: isAdmin, error: adminError } = await supabase.rpc("mc_is_active_admin");
+  if (adminError) return reply(503, { error: "Falha ao validar perfil administrativo." });
+  if (!isAdmin) {
+    const { data: allowed, error: roleError } = await supabase.rpc("mc_has_active_store_role", {
+      p_store_code: storeCode, p_roles: ["coordenador", "gerente", "gestor", "go"],
+    });
+    if (roleError) return reply(503, { error: "Falha ao validar acesso à unidade." });
+    if (!allowed) return reply(403, { error: "Acesso não autorizado a esta unidade." });
+  }
+  try {
+    switch (intent) {
+      case "expiry.classify": {
+        if (!validIsoDate(raw.expiry_date)) return reply(422, { error: "expiry_date deve estar no formato YYYY-MM-DD." });
+        const asOf = raw.as_of === undefined ? saoPauloDate() : raw.as_of;
+        if (!validIsoDate(asOf)) return reply(422, { error: "as_of deve estar no formato YYYY-MM-DD." });
+        const days = Math.round((Date.parse(raw.expiry_date + "T00:00:00Z") - Date.parse(asOf + "T00:00:00Z")) / 86400000);
+        const status = days < 0 ? "expired" : days <= 3 ? "critical_0_3_days" : days <= 7 ? "warning_4_7_days" : days <= 30 ? "attention_8_30_days" : "safe_over_30_days";
+        return reply(200, { ok: true, intent, store_code: storeCode, expiry_date: raw.expiry_date, as_of: asOf, days_remaining: days, status, writes_data: false });
+      }
+      case "inventory.find_duplicate": {
+        if (typeof raw.product !== "string" || !raw.product.trim() || typeof raw.lot !== "string" || !raw.lot.trim()) return reply(422, { error: "Informe produto e lote." });
+        const { data, error, count } = await supabase.from("batches").select("prod, lot, exp, qty, unit, sector", { count: "exact" }).eq("store_code", storeCode).order("exp", { ascending: true }).limit(1500);
+        if (error) return reply(503, { error: "Não foi possível consultar os lotes autorizados da unidade." });
+        const catalog = data ?? [];
+        const targetProduct = normalize(raw.product);
+        const targetLot = normalize(raw.lot);
+        const matches = catalog.filter((row) => normalize(String(row.prod ?? "")) === targetProduct && normalize(String(row.lot ?? "")) === targetLot);
+        return reply(200, {
+          ok: true, intent, store_code: storeCode, match_count: matches.length,
+          matches: matches.slice(0, 20).map((row) => ({ product: row.prod, lot: row.lot, expiry_date: row.exp, quantity: row.qty, unit: row.unit, sector: row.sector })),
+          catalog_rows_checked: catalog.length, catalog_total_rows: count ?? catalog.length,
+          search_complete: (count ?? catalog.length) <= catalog.length, writes_data: false,
+        });
+      }
+      case "inventory.compare_count": {
+        if (!finiteNonNegative(raw.expected) || !finiteNonNegative(raw.counted)) return reply(422, { error: "expected e counted devem ser números finitos não negativos." });
+        const variance = raw.counted - raw.expected;
+        return reply(200, { ok: true, intent, store_code: storeCode, expected: raw.expected, counted: raw.counted, variance: round(variance), variance_percent: raw.expected === 0 ? null : round((variance / raw.expected) * 100), baseline_zero: raw.expected === 0, writes_data: false });
+      }
+      case "waste.summarize": {
+        // Read the canonical, store-scoped movement snapshot through the caller's
+        // JWT. RLS on mc_operational_state remains the authorization boundary.
+        const { data: movementState, error: movementError } = await supabase
+          .from("mc_operational_state")
+          .select("payload")
+          .eq("store_code", storeCode)
+          .eq("module", "movements")
+          .limit(1)
+          .maybeSingle();
+        if (movementError) return reply(503, { error: "Não foi possível consultar os desperdícios sincronizados da unidade." });
+        const movements = Array.isArray(movementState?.payload) ? movementState.payload : [];
+        if (movements.length > 5000) return reply(422, { error: "O histórico excede o limite de análise de 5.000 movimentações." });
+        const groups = new Map<string, { quantity: number; cost: number; records: number }>();
+        let totalQuantity = 0;
+        let totalCost = 0;
+        let totalRecords = 0;
+        for (const item of movements) {
+          if (!isRecord(item) || item.type !== "DESCARTE" || item.store !== storeCode) continue;
+          const quantity = Number(item.qty);
+          const cost = Number(item.value);
+          if (!Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(cost) || cost < 0) {
+            return reply(503, { error: "Foi encontrado um lançamento de desperdício inválido. Revise os registros da unidade." });
+          }
+          const reason = typeof item.reason === "string" && item.reason.trim()
+            ? item.reason.trim().slice(0, 80)
+            : "Descarte de lote";
+          const current = groups.get(reason) ?? { quantity: 0, cost: 0, records: 0 };
+          current.quantity += quantity;
+          current.cost += cost;
+          current.records += 1;
+          groups.set(reason, current);
+          totalQuantity += quantity;
+          totalCost += cost;
+          totalRecords += 1;
+        }
+        return reply(200, {
+          ok: true, intent, store_code: storeCode, source: "mc_operational_state.movements",
+          by_reason: Array.from(groups, ([reason, value]) => ({ reason, quantity: round(value.quantity), cost: round(value.cost), records: value.records })),
+          total_records: totalRecords,
+          total_quantity: round(totalQuantity),
+          total_cost: round(totalCost),
+          writes_data: false,
+        });
+      }
+      default:
+        return reply(422, { error: "Intenção não permitida ou não reconhecida.", allowed_intents: ["expiry.classify", "inventory.find_duplicate", "inventory.compare_count", "waste.summarize"] });
+    }
+  } catch {
+    return reply(500, { error: "Falha interna ao executar ferramenta. Nenhum dado foi alterado." });
+  }
+});
