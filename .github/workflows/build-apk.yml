@@ -7,6 +7,9 @@ on:
   push:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,32 +17,49 @@ jobs:
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Configurar Java 17
+      - name: Configurar Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
+      # package-lock.json is committed; npm ci is the only dependency installer.
+      - name: Instalar dependências reproduzíveis
+        run: npm ci --no-audit --no-fund
 
-      - name: Instalar dependências Node
-        run: npm install
+      - name: Auditar dependências npm
+        run: npm audit --json > npm-audit.json
 
-      - name: Auditar dependências npm (relatório diagnóstico)
+      - name: Resumir auditoria npm
         if: always()
         run: |
-          npm audit --json > npm-audit.json || true
           node <<'NODE'
           const fs = require('fs');
-          let report = {};
-          try { report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8')); } catch {}
-          const counts = report.metadata?.vulnerabilities || {};
-          const line = `### Auditoria npm\\n- Total: ${counts.total ?? 'indisponível'}\\n- Críticas: ${counts.critical ?? 'n/d'} | Altas: ${counts.high ?? 'n/d'} | Moderadas: ${counts.moderate ?? 'n/d'} | Baixas: ${counts.low ?? 'n/d'}\\n`;
+          if (!fs.existsSync('npm-audit.json')) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Auditoria npm\nRelatório não gerado.\n');
+            process.exit(0);
+          }
+          let report;
+          try {
+            report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          } catch (error) {
+            console.error('Relatório npm audit inválido:', error.message);
+            process.exit(1);
+          }
+          if (!report.metadata?.vulnerabilities) {
+            console.error('Relatório npm audit sem metadados de vulnerabilidades.');
+            process.exit(1);
+          }
+          const counts = report.metadata.vulnerabilities;
+          const line = `### Auditoria npm\n- Total: ${counts.total}\n- Críticas: ${counts.critical} | Altas: ${counts.high} | Moderadas: ${counts.moderate} | Baixas: ${counts.low}\n`;
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line);
           NODE
 
@@ -89,7 +109,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Salvar lockfile npm para revisão
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: madero-npm-lockfile
+          path: package-lock.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Salvar APK para download
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: madero-control-apk
