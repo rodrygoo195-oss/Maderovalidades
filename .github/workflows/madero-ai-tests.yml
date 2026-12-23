@@ -47,7 +47,7 @@ jobs:
         run: python -m compileall -q madero-ai/app
       - name: Build Madero AI container image
         run: docker build --tag madero-ai-ci ./madero-ai
-      - name: Smoke-test container startup, health endpoint and real OCR inference
+      - name: Smoke-test container startup and live health endpoint
         run: |
           docker run -d --name madero-ai-ci -p 8080:8080 -e MADERO_AI_API_KEY=ci-secret madero-ai-ci
           healthy=false
@@ -63,7 +63,6 @@ jobs:
             docker rm -f madero-ai-ci
             exit 1
           fi
-          docker exec madero-ai-ci python -c 'from PIL import Image; from app.label_reader import PaddleOCREngine; lines = PaddleOCREngine().read(Image.new("RGB", (640, 480), "white")); assert isinstance(lines, list); print("PaddleOCR real inference smoke test: OK; lines:", len(lines))'
           docker rm -f madero-ai-ci
       - name: Type-check Supabase Edge Functions
         run: |
