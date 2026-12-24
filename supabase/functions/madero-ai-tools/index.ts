@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const MAX_REQUEST_BYTES = 16 * 1024;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -25,6 +27,38 @@ const saoPauloDate = () => {
   return `${part("year")}-${part("month")}-${part("day")}`;
 };
 
+const readRequestJson = async (request: Request): Promise<unknown> => {
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
+    throw new RangeError("REQUEST_TOO_LARGE");
+  }
+  const reader = request.body?.getReader();
+  if (!reader) throw new SyntaxError("EMPTY_BODY");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        throw new RangeError("REQUEST_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+};
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return reply(405, { error: "Método não permitido." });
@@ -41,7 +75,14 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await supabase.auth.getUser(tokenMatch[1]);
   if (authError || !authData.user) return reply(401, { error: "Sessão inválida." });
   let raw: unknown;
-  try { raw = await request.json(); } catch { return reply(400, { error: "JSON inválido." }); }
+  try {
+    raw = await readRequestJson(request);
+  } catch (error) {
+    if (error instanceof RangeError && error.message === "REQUEST_TOO_LARGE") {
+      return reply(413, { error: "O corpo da requisição excede o limite de 16 KB." });
+    }
+    return reply(400, { error: "JSON inválido." });
+  }
   if (!isRecord(raw)) return reply(400, { error: "O corpo deve ser um objeto JSON." });
   const storeCode = typeof raw.store_code === "string" ? raw.store_code.trim() : "";
   const intent = typeof raw.intent === "string" ? raw.intent : "";
@@ -66,7 +107,12 @@ Deno.serve(async (request: Request) => {
         return reply(200, { ok: true, intent, store_code: storeCode, expiry_date: raw.expiry_date, as_of: asOf, days_remaining: days, status, writes_data: false });
       }
       case "inventory.find_duplicate": {
-        if (typeof raw.product !== "string" || !raw.product.trim() || typeof raw.lot !== "string" || !raw.lot.trim()) return reply(422, { error: "Informe produto e lote." });
+        if (typeof raw.product !== "string" || !raw.product.trim() || raw.product.length > 200 || typeof raw.lot !== "string" || !raw.lot.trim() || raw.lot.length > 120) {
+          return reply(422, { error: "Informe produto e lote válidos (produto até 200 caracteres e lote até 120)." });
+        }
+        const targetProduct = normalize(raw.product);
+        const targetLot = normalize(raw.lot);
+        if (!targetProduct || !targetLot) return reply(422, { error: "Produto e lote devem conter letras ou números." });
         // Read the canonical cloud snapshot, not the retired legacy batches table.
         // RLS on mc_operational_state scopes this read to the authenticated user's store access.
         const { data: batchState, error } = await supabase
@@ -80,8 +126,6 @@ Deno.serve(async (request: Request) => {
         const allRows = Array.isArray(batchState?.payload) ? batchState.payload : [];
         const storeRows = allRows.filter((row) => isRecord(row) && row.store === storeCode);
         const catalog = storeRows.slice(0, 5000).sort((a, b) => String(a.exp ?? "").localeCompare(String(b.exp ?? "")));
-        const targetProduct = normalize(raw.product);
-        const targetLot = normalize(raw.lot);
         const matches = catalog.filter((row) => normalize(String(row.prod ?? row.product ?? "")) === targetProduct && normalize(String(row.lot ?? "")) === targetLot);
         return reply(200, {
           ok: true, intent, store_code: storeCode, match_count: matches.length,
@@ -114,9 +158,9 @@ Deno.serve(async (request: Request) => {
         let totalRecords = 0;
         for (const item of movements) {
           if (!isRecord(item) || item.type !== "DESCARTE" || item.store !== storeCode) continue;
-          const quantity = Number(item.qty);
-          const cost = Number(item.value);
-          if (!Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(cost) || cost < 0) {
+          const quantity = item.qty;
+          const cost = item.value;
+          if (!finiteNonNegative(quantity) || !finiteNonNegative(cost)) {
             return reply(503, { error: "Foi encontrado um lançamento de desperdício inválido. Revise os registros da unidade." });
           }
           const reason = typeof item.reason === "string" && item.reason.trim()
