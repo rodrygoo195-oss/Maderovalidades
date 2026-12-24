@@ -192,6 +192,16 @@ assert.ok(html.includes("costSource:matchedProduct ? 'historico_recebimento' : '
 assert.match(html, /id="waste-sku"/);
 assert.match(html, /id="waste-cost-hint"/);
 
+// Label workflow: server-side catalog matching and explicit human-confirmed, lot-safe grouping.
+assert.ok(!html.includes("existing_products }"), 'Browser must not submit a trusted catalog to the OCR gateway');
+assert.match(html, /function queueCurrentLabel\(\)/);
+assert.match(html, /function confirmLabelQueue\(\)/);
+assert.match(html, /pendingLabelQueue\.push\(\{ prod, sku, lot, exp, mfg, qty, unit, price, sector:/);
+assert.match(html, /Os lotes e suas datas serão gravados separadamente/);
+assert.match(html, /Confirmar e registrar/);
+assert.match(html, /data\.product_match/);
+
+
 console.log('Madero Control smoke tests: OK');
 console.log(`Inline scripts syntax-checked: ${inlineScripts.length}`);
 console.log(`Unique HTML IDs checked: ${ids.length}`);
