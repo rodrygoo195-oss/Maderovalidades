@@ -2182,7 +2182,7 @@
       const batchId = `b_${crypto.randomUUID()}`;
       const batch = { id: batchId, store: state.storeCode, sku, prod, lot, sector, exp, mfg, qty, qtyReceived: qty, unit, price, createdAt: new Date().toISOString() };
       state.batches.push(batch);
-      state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, ts: new Date().toISOString() });
+      state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, price, unitCost: price, value: Math.round(qty * price * 100) / 100, ts: new Date().toISOString() });
       pushAudit('LOTE', `Recebido: ${sku} • ${prod} (${qty} ${unit})`);
       saveState();
       ['rec-sku','rec-prod','rec-lot','rec-qty','rec-price','rec-exp','rec-mfg'].forEach(id => document.getElementById(id).value = '');
@@ -2199,12 +2199,12 @@
       if (mode === 'discard') {
         if (!confirm(`Confirmar DESCARTE de "${b.prod}" (${b.qty} ${b.unit})?`)) return;
         const lossVal = b.qty * (b.price || 0);
-        const mov = { type: 'DESCARTE', store: b.store, sku: b.sku, ts: new Date().toISOString(), value: lossVal, prod: b.prod, lot: b.lot, qty: b.qty, unit: b.unit };
+        const mov = { type: 'DESCARTE', store: b.store, sku: b.sku, ts: new Date().toISOString(), unitCost: Number(b.price) || 0, value: lossVal, prod: b.prod, lot: b.lot, qty: b.qty, unit: b.unit, costSource: 'lote_recebido' };
         state.movements.push(mov);
         pushAudit('DESCARTE', `${b.prod} (${b.qty} ${b.unit})`, money(lossVal));
         _lastBatchAction = { batch: b, idx, mov };
       } else {
-        const mov = { type: 'CONSUMO', store: b.store, sku: b.sku, ts: new Date().toISOString(), prod: b.prod, lot: b.lot, qty: b.qty, unit: b.unit };
+        const mov = { type: 'CONSUMO', store: b.store, sku: b.sku, ts: new Date().toISOString(), unitCost: Number(b.price) || 0, prod: b.prod, lot: b.lot, qty: b.qty, unit: b.unit };
         state.movements.push(mov);
         pushAudit('CONSUMO', `Baixa: ${b.prod} (${b.qty} ${b.unit})`);
         _lastBatchAction = { batch: b, idx, mov };
@@ -2929,6 +2929,7 @@
 
     (async function init() {
       loadState();
+      renderProductDatalists();
       populateGateStores(Object.entries({ ...OFFICIAL_STORES, ...(state.stores || {}) }).map(([code, name]) => ({ code, name })));
       if (sb) {
         const { data: gateStores, error: gateStoresError } = await sb.from('stores').select('code,name').order('code');
