@@ -284,6 +284,14 @@
     @media(max-width:420px) { .dashboard-heading { align-items:flex-start; }.dashboard-heading .btn { flex:0 0 auto; }.dashboard-kpis { gap:8px; }.dashboard-kpi { padding:12px 10px; } }
 
 
+
+    /* Estabilidade do leitor de câmera em celulares */
+    #labelScanner{height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:calc(12px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom))!important;}
+    #labelScanner>div{min-height:100%;display:flex;flex-direction:column;justify-content:flex-start;padding-bottom:12px;}
+    #labelScannerVideo{display:block;width:100%;height:100%;object-fit:contain;}
+    html.label-scanner-open,html.label-scanner-open body{overflow:hidden!important;overscroll-behavior:none!important;}
+    #btnCaptureLabel{min-height:48px;touch-action:manipulation;}
+
     /* REFERÊNCIA APROVADA — layout estrutural desktop + mobile */
     .reference-sidebar{position:fixed;z-index:30;left:0;top:0;bottom:0;width:258px;padding:24px 16px 18px;background:linear-gradient(180deg,#080808,#14120e);border-right:1px solid rgba(201,154,59,.42);display:flex;flex-direction:column}
     .sidebar-brand{padding:6px 10px 30px;text-align:center;display:flex;flex-direction:column;line-height:1}
@@ -348,23 +356,23 @@
     @media(max-width:760px){
       .reference-sidebar{
         display:flex;position:sticky;top:0;left:auto;right:auto;bottom:auto;
-        z-index:40;width:100%;height:auto;padding:8px 10px;
+        z-index:40;width:100%;height:auto;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
         border-right:0;border-bottom:1px solid rgba(201,154,59,.42);
         background:rgba(8,8,8,.98);overflow:hidden
       }
       .sidebar-brand{display:none}
       .sidebar-menu{display:flex;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
       .sidebar-menu::-webkit-scrollbar{display:none}
-      .sidebar-link{flex:0 0 auto;min-height:40px;padding:0 11px;gap:7px;font-size:11px;white-space:nowrap}
+      .sidebar-link{flex:0 0 auto;min-height:44px;padding:0 12px;gap:7px;font-size:11px;white-space:nowrap;touch-action:manipulation}
       .sidebar-link span{width:auto;font-size:15px}
       .sidebar-signature,.sidebar-version{display:none}
-      .topbar{position:sticky;top:56px;z-index:35}
+      .topbar{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:35;padding:12px 14px}
       .container{padding-top:14px}
       .bottom-nav{display:none!important}
       body{padding-bottom:env(safe-area-inset-bottom)}
     }
     @media(max-width:420px){
-      .sidebar-link{min-height:38px;padding:0 9px;font-size:10px}
+      .sidebar-link{min-height:44px;padding:0 10px;font-size:10px}
       .sidebar-link span{font-size:14px}
       .topbar{top:54px}
     }
@@ -1839,10 +1847,14 @@
       authMessage('Você saiu da sua conta.');
     }
 
-    async function loadAuthorizedProfile(user) {
-      const { data: profile, error: profileError } = await sb.from('mc_profiles')
-        .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', user.id).maybeSingle();
-      if (profileError) throw profileError;
+    async function loadAuthorizedProfile(user, knownProfile = null) {
+      let profile = knownProfile;
+      if (!profile) {
+        const { data, error } = await sb.from('mc_profiles')
+          .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', user.id).maybeSingle();
+        if (error) throw error;
+        profile = data;
+      }
       if (!profile || profile.status !== 'active') throw new Error(profile?.status === 'blocked' ? 'Conta bloqueada. Procure o ADM.' : 'Conta ainda pendente. Solicite acesso apos confirmar seu e-mail.');
       const { data: accesses, error: accessError } = await sb.from('mc_user_store_access')
         .select('store_code,role,active').eq('user_id', user.id).eq('active', true);
@@ -1896,10 +1908,14 @@
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
       const password = document.getElementById('gate-password').value;
       if (!email || !password) return authMessage('Informe e-mail e senha.');
+      const enterButton = document.querySelector('#entry-gate button[onclick="enterSystem()"]');
+      if (enterButton?.disabled) return;
+      const originalLabel = enterButton?.textContent || 'ENTRAR COM E-MAIL';
+      if (enterButton) { enterButton.disabled = true; enterButton.textContent = 'ENTRANDO...'; }
       authMessage('Autenticando...');
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) return authMessage(error.message);
       try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) { authMessage(error.message); return; }
         const { data: profile, error: profileError } = await sb.from('mc_profiles')
           .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', data.user.id).maybeSingle();
         if (profileError) throw profileError;
@@ -1911,7 +1927,7 @@
           authMessage('');
           return;
         }
-        await loadAuthorizedProfile(data.user);
+        await loadAuthorizedProfile(data.user, profile);
         authMessage('');
         await pushAudit('LOGIN', 'Login individual realizado');
         syncGate(); applyRbac(); showTab('home'); renderAll();
@@ -1921,14 +1937,9 @@
         const msg = e.message || 'Acesso não autorizado.';
         if (/pendente|solicite acesso|selecione sua (loja|filial)/i.test(msg)) authMessage(msg + '\nSua sessão permanece ativa. Corrija a seleção e entre novamente.');
         else { await sb.auth.signOut(); authMessage(msg); }
+      } finally {
+        if (enterButton) { enterButton.disabled = false; enterButton.textContent = originalLabel; }
       }
-    }
-
-    function lookupStore(code) {
-      const c = String(code || '').trim().toUpperCase();
-      if (OFFICIAL_STORES[c]) return { code: c, name: OFFICIAL_STORES[c] };
-      if (state.stores?.[c]) return { code: c, name: state.stores[c] };
-      return null;
     }
 
     function populateGateStores(rows = []) {
@@ -2669,19 +2680,19 @@
 
     async function makeLabelImageVariants(file) {
       const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 2600 / Math.max(bitmap.width, bitmap.height));
+      const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
       const w = Math.max(1, Math.round(bitmap.width * scale));
       const h = Math.max(1, Math.round(bitmap.height * scale));
       const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(bitmap, 0, 0, w, h);
-      const original = canvas.toDataURL('image/jpeg', 0.94).split(',')[1];
+      const original = canvas.toDataURL('image/jpeg', 0.84).split(',')[1];
       const enhancedCanvas = document.createElement('canvas'); enhancedCanvas.width = w; enhancedCanvas.height = h;
       const ectx = enhancedCanvas.getContext('2d');
       ectx.filter = 'grayscale(1) contrast(1.35) brightness(1.04)';
       ectx.drawImage(bitmap, 0, 0, w, h);
       bitmap.close?.();
-      return { image_base64: original, enhanced_image_base64: enhancedCanvas.toDataURL('image/jpeg', 0.94).split(',')[1], mime_type: 'image/jpeg' };
+      return { image_base64: original, enhanced_image_base64: enhancedCanvas.toDataURL('image/jpeg', 0.84).split(',')[1], mime_type: 'image/jpeg' };
     }
     let labelScannerStream = null;
     function labelScanBeep() {
@@ -2705,6 +2716,7 @@
         modal.classList.remove('hidden'); return;
       }
       modal.classList.remove('hidden');
+      document.documentElement.classList.add('label-scanner-open');
       try {
         labelScannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
         video.srcObject = labelScannerStream;
@@ -2720,6 +2732,7 @@
       const video = document.getElementById('labelScannerVideo');
       if (video) video.srcObject = null;
       document.getElementById('labelScanner')?.classList.add('hidden');
+      document.documentElement.classList.remove('label-scanner-open');
     }
     async function captureLabelFrame() {
       const video = document.getElementById('labelScannerVideo');
@@ -2727,10 +2740,10 @@
       const status = document.getElementById('labelScannerStatus');
       if (!video || !video.videoWidth) { status.textContent = 'Aguarde a câmera iniciar ou escolha uma foto.'; return; }
       const canvas = document.createElement('canvas');
-      const scale = Math.min(1, 2600 / Math.max(video.videoWidth, video.videoHeight));
+      const scale = Math.min(1, 1800 / Math.max(video.videoWidth, video.videoHeight));
       canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
       canvas.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.84));
       if (!blob) { status.textContent = 'Não foi possível capturar a imagem. Tente novamente.'; return; }
       const file = new File([blob], 'etiqueta-camera.jpg', { type: 'image/jpeg' });
       button.disabled = true; status.textContent = 'Lendo a etiqueta...';
@@ -2757,7 +2770,8 @@
       btn.disabled = true; st.textContent = 'Preparando imagem e executando leitura OCR assistida...';
       try {
         const variants = await makeLabelImageVariants(file);
-        const existing_products = (state.batches || []).slice(0, 150).map(b => ({ product: b.prod || b.product || '', lot: b.lot || '', expiry_date: b.exp || b.expiry_date || '' }));
+        const existing_products = (state.batches || []).slice(0, 60).map(b => ({ product: b.prod || b.product || '', lot: b.lot || '', expiry_date: b.exp || b.expiry_date || '' }));
+        st.textContent = 'Imagem pronta. A IA está lendo a etiqueta; isso pode levar alguns segundos...';
         const { data, error } = await sb.functions.invoke('read-label', { body: { ...variants, store_code: state.storeCode, existing_products } });
         if (error) throw new Error(error.message || 'Não foi possível acessar a IA.');
         if (data?.error) throw new Error(data.error);
