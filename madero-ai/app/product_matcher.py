@@ -120,6 +120,9 @@ def identify_product(
         return {"status": "matched_exact", "matched_product": exact[0]["product"],
                 "sku": exact[0]["sku"], "unit": exact[0]["unit"],
                 "confidence": 1.0, "method": "exact_name", "catalog_matches": 1}
+    if len(exact) > 1:
+        return {"status": "manual_review", "matched_product": None, "sku": None,
+                "confidence": 0.0, "method": "ambiguous_name", "catalog_matches": len(exact)}
 
     ranked = sorted(
         ((SequenceMatcher(None, name, normalize(row["product"])).ratio(), row) for row in rows if name),
