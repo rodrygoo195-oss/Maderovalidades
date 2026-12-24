@@ -131,7 +131,7 @@ def identify_product(
                 "unit": row["unit"], "confidence": round(score, 4),
                 "method": "high_similarity", "catalog_matches": 1}
 
-    model = local_ai_model or os.getenv("MADERO_LOCAL_AI_MODEL", "qwen2.5:3b")
+    model = local_ai_model or os.getenv("MADERO_LOCAL_AI_MODEL", "qwen2.5:1.5b")
     endpoint = local_ai_url if local_ai_url is not None else os.getenv("MADERO_LOCAL_AI_URL", "")
     ai_pick = _ollama_pick(raw_text, rows, endpoint, model)
     if ai_pick:
