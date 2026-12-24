@@ -5,10 +5,10 @@ from app.label_reader import extract_fields
 from generate_synthetic_labels import build_cases
 
 
-class SyntheticThousandLabelTests(unittest.TestCase):
+class SyntheticTwoThousandLabelTests(unittest.TestCase):
     def test_all_two_thousand_synthetic_labels(self):
         cases = build_cases()
-        self.assertEqual(len(cases), 4000)
+        self.assertEqual(len(cases), 2000)
         parsed = 0
         manual_review = 0
         for case in cases:
@@ -25,7 +25,7 @@ class SyntheticThousandLabelTests(unittest.TestCase):
                     self.assertIn("Validade não identificada", result["notes"])
                     manual_review += 1
         self.assertEqual(parsed, 1600)
-        self.assertEqual(manual_review, 200)
+        self.assertEqual(manual_review, 400)
 
 
 if __name__ == "__main__":
