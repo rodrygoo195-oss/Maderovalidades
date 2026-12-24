@@ -2149,6 +2149,7 @@
       if (adminLink) adminLink.classList.toggle('hidden', document.getElementById('module-admin')?.classList.contains('hidden') ?? true);
       state.activeTab = tab;
       if (tab === 'home') renderDashboard();
+      if (tab === 'receive' || tab === 'waste') renderProductDatalists();
       if (tab === 'validity') renderBatches();
       if (tab === 'inventory') renderInventory();
       if (tab === 'cash') renderCash();
@@ -2608,7 +2609,7 @@
       const date = document.getElementById('waste-date').value || todayLocalIso();
       const prod = document.getElementById('waste-prod').value.trim();
       const qty = Number(document.getElementById('waste-qty').value);
-      const unit = document.getElementById('waste-unit').value;
+      let unit = document.getElementById('waste-unit').value;
       const sku = normSku(document.getElementById('waste-sku')?.value || '');
       const matchedProduct = findCatalogProduct(sku, prod);
       const costInput = Number(document.getElementById('waste-cost').value);
@@ -2616,7 +2617,10 @@
       const reason = document.getElementById('waste-reason').value;
       const notes = document.getElementById('waste-notes').value.trim();
       if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost <= 0 || !reason) return toast('Informe produto, quantidade, custo unitário válido e motivo. Se o produto não estiver no histórico, confira o custo manualmente.');
-      if (matchedProduct) applyProductUnit(document.getElementById('waste-unit'), matchedProduct.unit);
+      if (matchedProduct) {
+        applyProductUnit(document.getElementById('waste-unit'), matchedProduct.unit);
+        unit = matchedProduct.unit;
+      }
       const ts = new Date(`${date}T12:00:00`).toISOString();
       const value = Math.round(qty * cost * 100) / 100;
       state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:matchedProduct?.sku || sku, prod:matchedProduct?.prod || prod, qty, unit, unitCost:cost, value, reason, notes, ts, actor:actorLabel(), source:'registro_manual', costSource:matchedProduct ? 'historico_recebimento' : 'informado_manual' });
