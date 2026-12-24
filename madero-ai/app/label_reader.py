@@ -278,7 +278,7 @@ def _apply_context_agents(result: dict[str, Any], existing_products: list[dict[s
         })
     else:
         matches = []
-        for item in catalog[:150]:
+        for item in catalog[:500]:
             known_product = _normalise_catalog_text(item.get("product"))
             known_lot = _normalise_catalog_text(item.get("lot"))
             known_expiry = str(item.get("expiry_date") or "").strip()
@@ -297,7 +297,7 @@ def _apply_context_agents(result: dict[str, Any], existing_products: list[dict[s
             "duplicate_risk": risk,
             "stock_note": note,
             "suggested_checks": ["Confirmar se o lote já está cadastrado antes de criar novo registro."],
-            "catalog_items_checked": min(len(catalog), 150),
+            "catalog_items_checked": min(len(catalog), 500),
         })
 
     expiry_date = result.get("expiry_date")
