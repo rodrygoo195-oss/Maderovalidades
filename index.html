@@ -2982,14 +2982,14 @@
           const skuInput = document.getElementById('rec-sku');
           if (skuInput && !skuInput.value.trim() && data.product_match.sku) skuInput.value = data.product_match.sku;
         }
-        if (data.quantity !== null && data.quantity !== undefined && Number.isFinite(Number(data.quantity))) {
+        if (data.quantity !== null && data.quantity !== undefined && Number(data.quantity_confidence || 0) >= 0.85 && Number.isFinite(Number(data.quantity))) {
           const quantityInput = document.getElementById('rec-qty');
           if (quantityInput && !quantityInput.value.trim()) quantityInput.value = String(data.quantity);
         }
         if (data.unit) {
           const unitSelect = document.getElementById('rec-unit');
           const option = [...(unitSelect?.options || [])].find(item => item.value.toLowerCase() === String(data.unit).toLowerCase());
-          if (option && unitSelect && !unitSelect.dataset.userChanged) unitSelect.value = option.value;
+          if (option && unitSelect && !unitSelect.dataset.userChanged && Number(data.unit_confidence || 0) >= 0.85) unitSelect.value = option.value;
         }
         const confidence = Math.round((Number(data?.confidence) || 0) * 100);
         const agentBox = document.getElementById('labelAiAgents');
@@ -3034,6 +3034,9 @@
     }
 
     (function setupWasteForm() {
+      document.getElementById('rec-unit')?.addEventListener('change', event => {
+        event.currentTarget.dataset.userChanged = 'true';
+      });
       const d=document.getElementById('waste-date'); if(d) d.value=todayLocalIso();
       const m=document.getElementById('waste-month-filter'); if(m) m.value=currentMonthPrefix();
       ['waste-qty','waste-cost'].forEach(id => document.getElementById(id)?.addEventListener('input', updateWastePreview));
