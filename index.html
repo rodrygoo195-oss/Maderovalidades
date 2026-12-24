@@ -749,11 +749,12 @@
           <div id="labelAiAgents" class="sub" style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(15,23,42,.45);" aria-live="polite">4 IAs especializadas: leitura visual, conferência independente, análise de estoque e validade/FEFO.</div>
         </div>
 
-        <label for="rec-sku">SKU (opcional — gerado se vazio)</label>
-        <input id="rec-sku" placeholder="Ex: SKU-101" />
+        <label for="rec-sku">Código do produto / SKU</label>
+        <input id="rec-sku" placeholder="Leia ou digite o código do produto" oninput="syncReceiptProduct()" />
 
         <label for="rec-prod">Nome do produto</label>
-        <input id="rec-prod" placeholder="Ex: Hambúrguer Madero" />
+        <input id="rec-prod" list="madero-product-options" placeholder="Digite ou selecione o produto" oninput="syncReceiptProduct()" />
+        <datalist id="madero-product-options"></datalist>
 
         <label for="rec-lot">Lote</label>
         <input id="rec-lot" placeholder="Ex: L240518" />
@@ -795,7 +796,8 @@
           </div>
           <div style="flex:1;">
             <label for="rec-price">Custo unit. (R$)</label>
-            <input id="rec-price" type="number" step="0.01" placeholder="0,00" />
+            <input id="rec-price" type="number" step="0.01" placeholder="Preço da nota fiscal" />
+            <small id="rec-cost-hint" class="sub">Ao reconhecer um produto, o último custo recebido será sugerido. Confirme com a nota fiscal.</small>
           </div>
         </div>
 
@@ -918,9 +920,11 @@
       <div class="card">
         <strong>Registrar desperdício</strong><div class="sub">Registre cada ocorrência para acompanhar o total diário e mensal.</div>
         <label for="waste-date">Data</label><input id="waste-date" type="date">
-        <label for="waste-prod">Produto</label><input id="waste-prod" placeholder="Nome do produto">
+        <label for="waste-sku">Código do produto / SKU</label><input id="waste-sku" placeholder="Leia ou digite o código" oninput="syncWasteProduct()">
+        <label for="waste-prod">Produto</label><input id="waste-prod" list="madero-product-options" placeholder="Digite ou selecione o produto" oninput="syncWasteProduct()">
         <div class="row"><div style="flex:1"><label for="waste-qty">Quantidade</label><input id="waste-qty" type="number" min="0.01" step="0.01" placeholder="0,00"></div><div style="width:90px"><label for="waste-unit">Unidade</label><select id="waste-unit"><option>un</option><option>kg</option><option>g</option><option>L</option><option>pct</option><option>cx</option></select></div></div>
-        <label for="waste-cost">Custo por unidade (R$)</label><input id="waste-cost" type="number" min="0" step="0.01" placeholder="0,00">
+        <label for="waste-cost">Custo por unidade (R$)</label><input id="waste-cost" type="number" min="0" step="0.01" placeholder="Preenchido pelo último recebimento">
+        <small id="waste-cost-hint" class="sub">O custo será buscado no histórico de recebimentos desta unidade. Se não houver cadastro, será necessária conferência manual.</small>
         <label for="waste-reason">Motivo</label><select id="waste-reason"><option value="">Selecione o motivo</option><option>Vencimento</option><option>Preparo incorreto</option><option>Erro de armazenamento</option><option>Contaminação</option><option>Queda ou acidente</option><option>Sobra de produção</option><option>Outro</option></select>
         <label for="waste-notes">Observação (opcional)</label><textarea id="waste-notes" rows="2" placeholder="Detalhes da ocorrência"></textarea>
         <div class="card-soft" style="margin-top:10px"><div class="row"><span class="sub">Valor estimado do desperdício</span><strong id="waste-preview">R$ 0,00</strong></div></div>
@@ -1511,6 +1515,74 @@
     function roleCfg() { return ROLE_META[state.role] || ROLE_META.coordenador; }
     function actorLabel() { return `${state.actor || 'Operador'} (${roleCfg().label})`; }
     function normSku(s) { return String(s || '').trim().toUpperCase().replace(/[^A-Z0-9._-]/g, ''); }
+    function normalizeProductName(value) { return String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' '); }
+    function productCatalogRows() {
+      const store = state.storeCode;
+      const records = [...(state.batches || []).filter(x => x.store === store),
+        ...(state.movements || []).filter(x => x.store === store && (x.type === 'ENTRADA' || (x.type === 'DESCARTE' && ['lote_recebido','historico_recebimento'].includes(x.costSource))))];
+      const byKey = new Map();
+      records.forEach(item => {
+        const sku = normSku(item.sku || item.productCode || '');
+        const prod = String(item.prod || item.product || '').trim();
+        const unitCost = Number(item.price ?? item.unitCost ?? 0);
+        if (!prod || !(unitCost > 0) || !Number.isFinite(unitCost)) return;
+        const key = sku || normalizeProductName(prod), at = item.createdAt || item.ts || '';
+        const previous = byKey.get(key);
+        if (!previous || String(at) >= String(previous.updatedAt || '')) byKey.set(key, { sku, prod, unit: String(item.unit || 'un'), unitCost, updatedAt: at });
+      });
+      return [...byKey.values()].sort((a,b) => a.prod.localeCompare(b.prod, 'pt-BR'));
+    }
+    function findCatalogProduct(sku, prod) {
+      const rows = productCatalogRows(), code = normSku(sku);
+      if (code) return rows.find(x => x.sku && x.sku === code) || null;
+      const name = normalizeProductName(prod);
+      if (!name) return null;
+      const matches = rows.filter(x => normalizeProductName(x.prod) === name);
+      return matches.length ? matches.sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0] : null;
+    }
+    function applyProductUnit(select, unit) {
+      if (!select || !unit) return;
+      const wanted = String(unit).trim().toLowerCase();
+      const option = [...select.options].find(x => x.value.toLowerCase() === wanted || x.textContent.trim().toLowerCase() === wanted);
+      if (option) select.value = option.value;
+    }
+    function renderProductDatalists() {
+      const list = document.getElementById('madero-product-options');
+      if (!list) return;
+      list.innerHTML = productCatalogRows().map(x => '<option value="' + escapeWasteText(x.prod) + '">' + (x.sku ? 'SKU ' + escapeWasteText(x.sku) + ' • ' : '') + money(x.unitCost) + '/' + escapeWasteText(x.unit) + '</option>').join('');
+    }
+    function syncReceiptProduct() {
+      const skuEl = document.getElementById('rec-sku'), prodEl = document.getElementById('rec-prod');
+      const product = findCatalogProduct(skuEl?.value, prodEl?.value);
+      if (!product) return;
+      if (skuEl && !skuEl.value.trim()) skuEl.value = product.sku;
+      if (prodEl && !prodEl.value.trim()) prodEl.value = product.prod;
+      const price = document.getElementById('rec-price');
+      if (price && !(Number(price.value) > 0)) price.value = product.unitCost.toFixed(2);
+      applyProductUnit(document.getElementById('rec-unit'), product.unit);
+      const hint = document.getElementById('rec-cost-hint');
+      if (hint) hint.textContent = 'Último custo recebido: ' + money(product.unitCost) + '/' + product.unit + '. Confira e atualize conforme a nota fiscal.';
+    }
+    function syncWasteProduct() {
+      const skuEl = document.getElementById('waste-sku'), prodEl = document.getElementById('waste-prod');
+      const product = findCatalogProduct(skuEl?.value, prodEl?.value), cost = document.getElementById('waste-cost');
+      const hint = document.getElementById('waste-cost-hint');
+      if (!product) {
+        if (hint) hint.textContent = 'Produto ainda sem custo no histórico desta unidade. Confira o cadastro ou informe o custo manualmente.';
+        updateWastePreview(); return;
+      }
+      if (skuEl) skuEl.value = product.sku;
+      if (prodEl) prodEl.value = product.prod;
+      if (cost) cost.value = product.unitCost.toFixed(2);
+      applyProductUnit(document.getElementById('waste-unit'), product.unit);
+      if (hint) hint.textContent = 'Custo automático do último recebimento: ' + money(product.unitCost) + '/' + product.unit + '.';
+      updateWastePreview();
+    }
+    function updateWastePreview() {
+      const q = Number(document.getElementById('waste-qty')?.value) || 0, c = Number(document.getElementById('waste-cost')?.value) || 0;
+      const preview = document.getElementById('waste-preview');
+      if (preview) preview.textContent = money(q * c);
+    }
     function safeInlineArg(v) { return encodeURIComponent(String(v ?? '')).replace(/'/g, '%27'); }
 
     function setNetBadge(mode, text) {
@@ -2077,6 +2149,7 @@
       if (adminLink) adminLink.classList.toggle('hidden', document.getElementById('module-admin')?.classList.contains('hidden') ?? true);
       state.activeTab = tab;
       if (tab === 'home') renderDashboard();
+      if (tab === 'receive' || tab === 'waste') renderProductDatalists();
       if (tab === 'validity') renderBatches();
       if (tab === 'inventory') renderInventory();
       if (tab === 'cash') renderCash();
@@ -2110,10 +2183,11 @@
       const batchId = `b_${crypto.randomUUID()}`;
       const batch = { id: batchId, store: state.storeCode, sku, prod, lot, sector, exp, mfg, qty, qtyReceived: qty, unit, price, createdAt: new Date().toISOString() };
       state.batches.push(batch);
-      state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, ts: new Date().toISOString() });
+      state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, price, unitCost: price, value: Math.round(qty * price * 100) / 100, ts: new Date().toISOString() });
       pushAudit('LOTE', `Recebido: ${sku} • ${prod} (${qty} ${unit})`);
       saveState();
       ['rec-sku','rec-prod','rec-lot','rec-qty','rec-price','rec-exp','rec-mfg'].forEach(id => document.getElementById(id).value = '');
+      renderProductDatalists();
       toast('Lote registrado!');
       showTab('home'); renderAll();
     }
@@ -2126,12 +2200,12 @@
       if (mode === 'discard') {
         if (!confirm(`Confirmar DESCARTE de "${b.prod}" (${b.qty} ${b.unit})?`)) return;
         const lossVal = b.qty * (b.price || 0);
-        const mov = { type: 'DESCARTE', store: b.store, sku: b.sku, ts: new Date().toISOString(), value: lossVal, prod: b.prod, lot: b.lot, qty: b.qty, unit: b.unit };
+        const mov = { type: 'DESCARTE', store: b.store, sku: b.sku, ts: new Date().toISOString(), unitCost: Number(b.price) || 0, value: lossVal, prod: b.prod, lot: b.lot, qty: b.qty, unit: b.unit, costSource: 'lote_recebido' };
         state.movements.push(mov);
         pushAudit('DESCARTE', `${b.prod} (${b.qty} ${b.unit})`, money(lossVal));
         _lastBatchAction = { batch: b, idx, mov };
       } else {
-        const mov = { type: 'CONSUMO', store: b.store, sku: b.sku, ts: new Date().toISOString(), prod: b.prod, lot: b.lot, qty: b.qty, unit: b.unit };
+        const mov = { type: 'CONSUMO', store: b.store, sku: b.sku, ts: new Date().toISOString(), unitCost: Number(b.price) || 0, prod: b.prod, lot: b.lot, qty: b.qty, unit: b.unit };
         state.movements.push(mov);
         pushAudit('CONSUMO', `Baixa: ${b.prod} (${b.qty} ${b.unit})`);
         _lastBatchAction = { batch: b, idx, mov };
@@ -2535,17 +2609,24 @@
       const date = document.getElementById('waste-date').value || todayLocalIso();
       const prod = document.getElementById('waste-prod').value.trim();
       const qty = Number(document.getElementById('waste-qty').value);
-      const unit = document.getElementById('waste-unit').value;
-      const cost = Number(document.getElementById('waste-cost').value);
+      let unit = document.getElementById('waste-unit').value;
+      const sku = normSku(document.getElementById('waste-sku')?.value || '');
+      const matchedProduct = findCatalogProduct(sku, prod);
+      const costInput = Number(document.getElementById('waste-cost').value);
+      const cost = matchedProduct ? matchedProduct.unitCost : costInput;
       const reason = document.getElementById('waste-reason').value;
       const notes = document.getElementById('waste-notes').value.trim();
-      if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0 || !reason) return toast('Informe produto, quantidade, custo e motivo.');
+      if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost <= 0 || !reason) return toast('Informe produto, quantidade, custo unitário válido e motivo. Se o produto não estiver no histórico, confira o custo manualmente.');
+      if (matchedProduct) {
+        applyProductUnit(document.getElementById('waste-unit'), matchedProduct.unit);
+        unit = matchedProduct.unit;
+      }
       const ts = new Date(`${date}T12:00:00`).toISOString();
       const value = Math.round(qty * cost * 100) / 100;
-      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:cost, value, reason, notes, ts, actor:actorLabel(), source:'registro_manual' });
+      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:matchedProduct?.sku || sku, prod:matchedProduct?.prod || prod, qty, unit, unitCost:cost, value, reason, notes, ts, actor:actorLabel(), source:'registro_manual', costSource:matchedProduct ? 'historico_recebimento' : 'informado_manual' });
       pushAudit('DESCARTE', `${prod} (${fmtNum(qty)} ${unit})`, `${money(value)} • ${reason}`);
       saveState();
-      ['waste-prod','waste-qty','waste-cost','waste-reason','waste-notes'].forEach(id => document.getElementById(id).value = '');
+      ['waste-sku','waste-prod','waste-qty','waste-cost','waste-reason','waste-notes'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
       document.getElementById('waste-preview').textContent = money(0);
       renderWaste(); renderLosses(); toast('Desperdício registrado.');
     }
@@ -2842,10 +2923,8 @@
     (function setupWasteForm() {
       const d=document.getElementById('waste-date'); if(d) d.value=todayLocalIso();
       const m=document.getElementById('waste-month-filter'); if(m) m.value=currentMonthPrefix();
-      ['waste-qty','waste-cost'].forEach(id => document.getElementById(id)?.addEventListener('input', () => {
-        const q=Number(document.getElementById('waste-qty').value)||0, c=Number(document.getElementById('waste-cost').value)||0;
-        document.getElementById('waste-preview').textContent=money(q*c);
-      }));
+      ['waste-qty','waste-cost'].forEach(id => document.getElementById(id)?.addEventListener('input', updateWastePreview));
+      renderProductDatalists();
     })();
     window.addEventListener('offline', () => setNetBadge('warn', '● Offline • dados locais'));
     window.addEventListener('online', () => {
@@ -2854,6 +2933,7 @@
 
     (async function init() {
       loadState();
+      renderProductDatalists();
       populateGateStores(Object.entries({ ...OFFICIAL_STORES, ...(state.stores || {}) }).map(([code, name]) => ({ code, name })));
       if (sb) {
         const { data: gateStores, error: gateStoresError } = await sb.from('stores').select('code,name').order('code');

@@ -65,7 +65,7 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
-assert.match(sw, /madero-control-v35/);
+assert.match(sw, /madero-control-v36/);
 assert.match(html, /id="tab-home"/);
 assert.match(html, /class="reference-sidebar"/);
 assert.match(html, /class="reference-kpis"/);
@@ -157,6 +157,40 @@ assert.match(html, /computeKpiPillarScore\(p\.id,kpiRec\.pillars\|\|\{\}\)/,
   'Dashboard chart must reuse the same pillar scoring function');
 assert.doesNotMatch(html, /vals\.reduce\(\(a,b\)=>a\+b,0\)\/vals\.length/,
   'Dashboard must not average raw indicator values');
+
+
+// Product cost catalog regression tests: costs are scoped to the active store and newest receipt wins.
+const catalogStart = html.indexOf('function normalizeProductName');
+const catalogEnd = html.indexOf('function safeInlineArg', catalogStart);
+assert.ok(catalogStart >= 0 && catalogEnd > catalogStart, 'Product cost lookup helpers must exist');
+const catalogContext = {
+  state: {
+    storeCode: '0223',
+    batches: [
+      { store: '0223', sku: '789001', prod: 'Queijo prato', unit: 'kg', price: 31.5, createdAt: '2026-12-20T10:00:00Z' },
+      { store: '0016', sku: '789002', prod: 'Queijo prato', unit: 'kg', price: 27.0, createdAt: '2026-12-22T10:00:00Z' }
+    ],
+    movements: [
+      { store: '0223', type: 'ENTRADA', sku: '789001', prod: 'Queijo prato', unit: 'kg', unitCost: 33.25, ts: '2026-12-23T10:00:00Z' }
+    ]
+  },
+  normSku: (v) => String(v || '').trim().toUpperCase().replace(/[^A-Z0-9._-]/g, ''),
+  money: (v) => 'R$ ' + Number(v).toFixed(2),
+  escapeWasteText: (v) => String(v ?? '')
+};
+vm.runInNewContext(html.slice(catalogStart, catalogEnd) +
+  '\nthis.catalogFns = { productCatalogRows, findCatalogProduct };', catalogContext);
+const catalogProduct = JSON.parse(JSON.stringify(catalogContext.catalogFns.findCatalogProduct('789001', '')));
+assert.equal(catalogProduct.unitCost, 33.25, 'Waste lookup must use the latest received unit cost');
+assert.equal(catalogProduct.unit, 'kg');
+assert.equal(catalogContext.catalogFns.findCatalogProduct('789002', 'Queijo prato'), null,
+  'Product costs from another store must not leak into the active store');
+assert.ok(html.includes('const cost = matchedProduct ? matchedProduct.unitCost : costInput'));
+assert.ok(html.includes('value: Math.round(qty * price * 100) / 100'),
+  'Receiving movement must retain the unit cost and total received value');
+assert.ok(html.includes("costSource:matchedProduct ? 'historico_recebimento' : 'informado_manual'"));
+assert.match(html, /id="waste-sku"/);
+assert.match(html, /id="waste-cost-hint"/);
 
 console.log('Madero Control smoke tests: OK');
 console.log(`Inline scripts syntax-checked: ${inlineScripts.length}`);
