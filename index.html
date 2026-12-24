@@ -1847,10 +1847,14 @@
       authMessage('Você saiu da sua conta.');
     }
 
-    async function loadAuthorizedProfile(user) {
-      const { data: profile, error: profileError } = await sb.from('mc_profiles')
-        .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', user.id).maybeSingle();
-      if (profileError) throw profileError;
+    async function loadAuthorizedProfile(user, knownProfile = null) {
+      let profile = knownProfile;
+      if (!profile) {
+        const { data, error } = await sb.from('mc_profiles')
+          .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', user.id).maybeSingle();
+        if (error) throw error;
+        profile = data;
+      }
       if (!profile || profile.status !== 'active') throw new Error(profile?.status === 'blocked' ? 'Conta bloqueada. Procure o ADM.' : 'Conta ainda pendente. Solicite acesso apos confirmar seu e-mail.');
       const { data: accesses, error: accessError } = await sb.from('mc_user_store_access')
         .select('store_code,role,active').eq('user_id', user.id).eq('active', true);
@@ -1904,10 +1908,14 @@
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
       const password = document.getElementById('gate-password').value;
       if (!email || !password) return authMessage('Informe e-mail e senha.');
+      const enterButton = document.querySelector('#entry-gate button[onclick="enterSystem()"]');
+      if (enterButton?.disabled) return;
+      const originalLabel = enterButton?.textContent || 'ENTRAR COM E-MAIL';
+      if (enterButton) { enterButton.disabled = true; enterButton.textContent = 'ENTRANDO...'; }
       authMessage('Autenticando...');
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) return authMessage(error.message);
       try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) { authMessage(error.message); return; }
         const { data: profile, error: profileError } = await sb.from('mc_profiles')
           .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', data.user.id).maybeSingle();
         if (profileError) throw profileError;
@@ -1919,7 +1927,7 @@
           authMessage('');
           return;
         }
-        await loadAuthorizedProfile(data.user);
+        await loadAuthorizedProfile(data.user, profile);
         authMessage('');
         await pushAudit('LOGIN', 'Login individual realizado');
         syncGate(); applyRbac(); showTab('home'); renderAll();
@@ -1929,14 +1937,9 @@
         const msg = e.message || 'Acesso não autorizado.';
         if (/pendente|solicite acesso|selecione sua (loja|filial)/i.test(msg)) authMessage(msg + '\nSua sessão permanece ativa. Corrija a seleção e entre novamente.');
         else { await sb.auth.signOut(); authMessage(msg); }
+      } finally {
+        if (enterButton) { enterButton.disabled = false; enterButton.textContent = originalLabel; }
       }
-    }
-
-    function lookupStore(code) {
-      const c = String(code || '').trim().toUpperCase();
-      if (OFFICIAL_STORES[c]) return { code: c, name: OFFICIAL_STORES[c] };
-      if (state.stores?.[c]) return { code: c, name: state.stores[c] };
-      return null;
     }
 
     function populateGateStores(rows = []) {
