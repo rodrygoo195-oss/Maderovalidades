@@ -181,19 +181,32 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
     product_conf = min(product_candidates[0].confidence, 0.70) if product_candidates else 0.0
 
     # Explicitly labelled logistics fields; ambiguous/multiple values stay empty.
-    def unique_label_value(pattern: re.Pattern[str]) -> str | None:
-        values = [match.group(1).strip() for line in lines for match in [pattern.search(line.text)] if match]
-        unique = list(dict.fromkeys(values))
-        return unique[0] if len(unique) == 1 else None
+    def unique_label_match(pattern: re.Pattern[str]) -> tuple[str | None, float]:
+        matches = [(match.group(1).strip(), line.confidence)
+                   for line in lines for match in [pattern.search(line.text)] if match]
+        unique = list(dict.fromkeys(value for value, _ in matches))
+        if len(unique) != 1:
+            return None, 0.0
+        value = unique[0]
+        return value, min(score for candidate, score in matches if candidate == value)
 
-    quantity_raw = unique_label_value(re.compile(r"\b(?:QTDE|QUANT(?:IDADE)?)\s*[:#]?\s*(\d+(?:[.,]\d+)?)", re.I))
+    quantity_raw, quantity_confidence = unique_label_match(
+        re.compile(r"\b(?:QTDE|QUANT(?:IDADE)?)\s*[:#]?\s*(\d+(?:[.,]\d+)?)", re.I)
+    )
     try:
         quantity = float(quantity_raw.replace(",", ".")) if quantity_raw else None
     except ValueError:
         quantity = None
-    unit = unique_label_value(re.compile(r"^\s*UN(?:ID(?:ADE)?)?\s*[:#.-]\s*([A-Z]{1,5})\b", re.I))
-    product_code = unique_label_value(re.compile(r"\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\s*[:#.-]*\s*(\d{6,20})\b", re.I))
-    supplier = unique_label_value(re.compile(r"^\s*FORN(?:ECEDOR)?\s*[:#.-]\s*(.+?)\s*$", re.I))
+        quantity_confidence = 0.0
+    unit, unit_confidence = unique_label_match(
+        re.compile(r"^\s*UN(?:ID(?:ADE)?)?\s*[:#.-]\s*([A-Z]{1,5})\b", re.I)
+    )
+    product_code, product_code_confidence = unique_label_match(
+        re.compile(r"\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\s*[:#.-]*\s*(\d{6,20})\b", re.I)
+    )
+    supplier, _ = unique_label_match(
+        re.compile(r"^\s*FORN(?:ECEDOR)?\s*[:#.-]\s*(.+?)\s*$", re.I)
+    )
 
     warnings: list[str] = []
     invalid_expiry_year = False
@@ -226,8 +239,11 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
         "product": product,
         "product_confidence": round(product_conf, 4),
         "quantity": quantity,
+        "quantity_confidence": round(quantity_confidence, 4),
         "unit": unit,
+        "unit_confidence": round(unit_confidence, 4),
         "product_code": product_code,
+        "product_code_confidence": round(product_code_confidence, 4),
         "supplier": supplier,
         "lot": lot,
         "lot_confidence": round(lot_conf, 4),
@@ -278,7 +294,7 @@ def _apply_context_agents(result: dict[str, Any], existing_products: list[dict[s
         })
     else:
         matches = []
-        for item in catalog[:150]:
+        for item in catalog[:500]:
             known_product = _normalise_catalog_text(item.get("product"))
             known_lot = _normalise_catalog_text(item.get("lot"))
             known_expiry = str(item.get("expiry_date") or "").strip()
@@ -297,7 +313,7 @@ def _apply_context_agents(result: dict[str, Any], existing_products: list[dict[s
             "duplicate_risk": risk,
             "stock_note": note,
             "suggested_checks": ["Confirmar se o lote já está cadastrado antes de criar novo registro."],
-            "catalog_items_checked": min(len(catalog), 150),
+            "catalog_items_checked": min(len(catalog), 500),
         })
 
     expiry_date = result.get("expiry_date")

@@ -101,7 +101,7 @@ class ApiTests(unittest.TestCase):
     def test_read_rejects_catalog_larger_than_limit(self):
         payload = {
             **self.payload,
-            "existing_products": [{"product": "P", "lot": "L", "expiry_date": "2027-12-25"}] * 151,
+            "existing_products": [{"product": "P", "lot": "L", "expiry_date": "2027-12-25"}] * 501,
         }
         with patch.dict(os.environ, {"MADERO_AI_API_KEY": "expected-secret"}):
             response = self.client.post(
