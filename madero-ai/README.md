@@ -1,6 +1,6 @@
 # Madero AI — foundation (0.1)
 
-Madero AI is a separately deployed, private inference service plus a Supabase-hosted read-only operational tools gateway. The Android/PWA client must never receive model credentials. The OCR service still requires a separately provisioned HTTPS host and real-label pilot before production use.
+Madero AI is a separately deployed private inference service plus a Supabase-hosted, authenticated operational tools gateway. The OCR service runs on Railway and is reached only through the authenticated Supabase `read-label` proxy. The Android/PWA client never receives model credentials; real-label use remains subject to an authorized pilot and human confirmation.
 
 ## Current behavior
 
