@@ -2,6 +2,31 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const validIsoDate = (value: unknown): value is string => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const finiteNonNegative = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+const round = (value: number) => Math.round((value + Number.EPSILON) * 10000) / 10000;
+const saoPauloDate = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
+
 const readRequestJson = async (request: Request): Promise<unknown> => {
   const declaredLength = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
@@ -32,31 +57,6 @@ const readRequestJson = async (request: Request): Promise<unknown> => {
     offset += chunk.byteLength;
   }
   return JSON.parse(new TextDecoder().decode(bytes));
-};
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const reply = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === "object" && !Array.isArray(value);
-const validIsoDate = (value: unknown): value is string => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value + "T00:00:00.000Z");
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-};
-const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const finiteNonNegative = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
-const round = (value: number) => Math.round((value + Number.EPSILON) * 10000) / 10000;
-const saoPauloDate = () => {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
 };
 
 Deno.serve(async (request: Request) => {
@@ -107,7 +107,12 @@ Deno.serve(async (request: Request) => {
         return reply(200, { ok: true, intent, store_code: storeCode, expiry_date: raw.expiry_date, as_of: asOf, days_remaining: days, status, writes_data: false });
       }
       case "inventory.find_duplicate": {
-        if (typeof raw.product !== "string" || !raw.product.trim() || typeof raw.lot !== "string" || !raw.lot.trim()) return reply(422, { error: "Informe produto e lote." });
+        if (typeof raw.product !== "string" || !raw.product.trim() || raw.product.length > 200 || typeof raw.lot !== "string" || !raw.lot.trim() || raw.lot.length > 120) {
+          return reply(422, { error: "Informe produto e lote válidos (produto até 200 caracteres e lote até 120)." });
+        }
+        const targetProduct = normalize(raw.product);
+        const targetLot = normalize(raw.lot);
+        if (!targetProduct || !targetLot) return reply(422, { error: "Produto e lote devem conter letras ou números." });
         // Read the canonical cloud snapshot, not the retired legacy batches table.
         // RLS on mc_operational_state scopes this read to the authenticated user's store access.
         const { data: batchState, error } = await supabase
@@ -121,8 +126,6 @@ Deno.serve(async (request: Request) => {
         const allRows = Array.isArray(batchState?.payload) ? batchState.payload : [];
         const storeRows = allRows.filter((row) => isRecord(row) && row.store === storeCode);
         const catalog = storeRows.slice(0, 5000).sort((a, b) => String(a.exp ?? "").localeCompare(String(b.exp ?? "")));
-        const targetProduct = normalize(raw.product);
-        const targetLot = normalize(raw.lot);
         const matches = catalog.filter((row) => normalize(String(row.prod ?? row.product ?? "")) === targetProduct && normalize(String(row.lot ?? "")) === targetLot);
         return reply(200, {
           ok: true, intent, store_code: storeCode, match_count: matches.length,
@@ -155,9 +158,9 @@ Deno.serve(async (request: Request) => {
         let totalRecords = 0;
         for (const item of movements) {
           if (!isRecord(item) || item.type !== "DESCARTE" || item.store !== storeCode) continue;
-          const quantity = Number(item.qty);
-          const cost = Number(item.value);
-          if (!Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(cost) || cost < 0) {
+          const quantity = item.qty;
+          const cost = item.value;
+          if (!finiteNonNegative(quantity) || !finiteNonNegative(cost)) {
             return reply(503, { error: "Foi encontrado um lançamento de desperdício inválido. Revise os registros da unidade." });
           }
           const reason = typeof item.reason === "string" && item.reason.trim()
