@@ -35,6 +35,7 @@ def preload_ocr_engine() -> None:
         return
     try:
         get_engine()
+        logging.getLogger(__name__).info("PaddleOCR model preloaded and ready")
     except Exception:
         # Keep the API available; a later request can retry model initialization.
         logging.getLogger(__name__).exception("OCR preload failed; initialization will retry on first scan")
