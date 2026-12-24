@@ -1527,7 +1527,15 @@
       const store = state.storeCode;
       // Cada ENTRADA representa uma compra/lote. Média ponderada por SKU e unidade.
       const entries = (state.movements || []).filter(x => x.store === store && x.type === 'ENTRADA');
-      const records = entries.length ? entries : (state.batches || []).filter(x => x.store === store);
+      const receiptKey = item => [
+        normSku(item.sku || item.productCode || '') || normalizeProductName(item.prod || item.product || ''),
+        String(item.lot || '').trim(), String(item.unit || 'un').trim().toLowerCase(),
+        Number(item.qtyReceived ?? item.qty ?? 0)
+      ].join('|');
+      const entryKeys = new Set(entries.map(receiptKey));
+      // Compatibilidade com lotes históricos que ainda não possuem movimento ENTRADA.
+      const legacyBatches = (state.batches || []).filter(x => x.store === store && !entryKeys.has(receiptKey(x)));
+      const records = [...entries, ...legacyBatches];
       const byKey = new Map();
       records.forEach(item => {
         const sku = normSku(item.sku || item.productCode || '');
