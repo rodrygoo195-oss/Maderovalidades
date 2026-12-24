@@ -575,7 +575,8 @@
       <div class="brand-title">AGUARDANDO APROVAÇÃO</div>
       <div class="sub" id="pending-approval-message" style="margin-top:10px;">Sua solicitação foi enviada à liderança responsável pela filial.</div>
       <div class="card-soft" style="margin-top:14px;text-align:left;"><strong>Solicitação recebida</strong><div class="sub" id="pending-approval-store" style="margin-top:5px;">Filial: —</div><div class="badge b-yellow" style="margin-top:8px;">Acesso pendente</div></div>
-      <button class="btn btn-ghost btn-block" style="margin-top:14px;" onclick="logoutPendingAccess()">SAIR DA CONTA</button>
+      <button class="btn btn-block" style="margin-top:14px;" onclick="checkPendingApproval()">VERIFICAR APROVAÇÃO</button>
+      <button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="logoutPendingAccess()">SAIR DA CONTA</button>
     </div>
   </div>
 
@@ -1798,6 +1799,37 @@
       if (error) throw error;
       if (data?.success === false) throw new Error(data.message || 'Não foi possível enviar a solicitação.');
       return showPendingApproval({ ...profile, requested_store_code: code }, { store_code: code, status: 'pending' });
+    }
+
+    async function checkPendingApproval() {
+      const { data: sessionData } = await sb.auth.getSession();
+      const user = sessionData?.session?.user;
+      if (!user) {
+        document.getElementById('pending-approval-panel')?.classList.add('hidden');
+        document.querySelector('#entry-gate .gate-card')?.classList.remove('hidden');
+        return authMessage('Entre novamente para consultar sua aprovação.');
+      }
+      const { data: profile, error } = await sb.from('mc_profiles')
+        .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', user.id).maybeSingle();
+      if (error) return authMessage(error.message);
+      if (!profile || profile.status === 'blocked') {
+        document.getElementById('pending-approval-message').textContent = 'A conta está bloqueada ou indisponível. Procure o ADM.';
+        return;
+      }
+      if (profile.status !== 'active') {
+        document.getElementById('pending-approval-message').textContent = 'Ainda aguardando aprovação da liderança da filial.';
+        return;
+      }
+      if (profile.requested_store_code) document.getElementById('gate-code').value = profile.requested_store_code;
+      document.getElementById('pending-approval-panel')?.classList.add('hidden');
+      document.querySelector('#entry-gate .gate-card')?.classList.remove('hidden');
+      try {
+        await loadAuthorizedProfile(user);
+        syncGate(); applyRbac(); showTab('home'); renderAll();
+        setNetBadge('ok', '● Acesso aprovado');
+      } catch (e) {
+        authMessage(e?.message || 'A aprovação foi identificada, mas não foi possível abrir a unidade.');
+      }
     }
 
     async function logoutPendingAccess() {
