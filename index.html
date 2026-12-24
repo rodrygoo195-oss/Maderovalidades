@@ -1712,9 +1712,14 @@
       authMessage('Verificando se este e-mail possui convite ativo...');
       // O trigger no banco bloqueia a criação de qualquer usuário sem convite
       // pendente para o mesmo e-mail. O código é consumido/validado após login.
-      const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
       if (error) return authMessage(error.message);
-      authMessage('Conta criada! Agora abra o e-mail de confirmação enviado pelo Madero Control. Depois de confirmar, volte a esta tela, entre com seu e-mail e senha e toque em “2. JÁ TENHO CONTA — VALIDAR CONVITE”.');
+      // Supabase evita revelar se um e-mail existe; quando já existe, identities vem vazio.
+      // Não informar "conta criada" nesse caso, pois nenhum novo e-mail de confirmação é enviado.
+      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return authMessage('Este e-mail já possui uma conta. Nenhum novo cadastro foi criado. Volte e entre com o e-mail e a senha dessa conta. Se não lembrar a senha, use “ESQUECI MINHA SENHA”. Depois valide o convite.');
+      }
+      authMessage('Solicitação de cadastro recebida. Se este for um novo cadastro, abra o e-mail de confirmação enviado pelo Supabase/Madero Control. Verifique também Spam e Promoções. Depois confirme o e-mail, entre com sua senha e toque em “2. JÁ TENHO CONTA — VALIDAR CONVITE”.');
     }
 
     async function resetPassword() {
