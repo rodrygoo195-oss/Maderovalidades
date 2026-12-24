@@ -162,7 +162,7 @@ SET search_path = ''
 AS $$
 BEGIN
   IF p_decision = 'approved' THEN
-    IF p_approved_role NOT IN ('coordenador', 'gerente', 'gestor', 'go') THEN
+    IF p_approved_role IS NULL OR p_approved_role NOT IN ('coordenador', 'gerente', 'gestor', 'go') THEN
       RAISE EXCEPTION 'Cargo de aprovação inválido.';
     END IF;
 
