@@ -18,6 +18,11 @@ assert.match(html, /actor: '', role: ''/);
 assert.match(html, /Acesso individual\. O cargo e as lojas serão carregados das permissões aprovadas no Supabase/);
 assert.match(html, /state\.sessionEntered = false; \/\/ A sessão só será restaurada após validação no Supabase\./);
 assert.match(html, /restoreStoreCode && lookupStore\(restoreStoreCode\)/);
+assert.match(html, /id="password-recovery-panel"/);
+assert.match(html, /function completePasswordRecovery\(\)/);
+assert.match(html, /sb\.auth\.updateUser\(\{ password \}\)/);
+assert.match(html, /event === 'PASSWORD_RECOVERY'/);
+assert.match(html, /new URLSearchParams\(window\.location\.search\)\.has\('code'\)/);
 
 assert.equal(manifest.start_url, '/Maderovalidades/');
 assert.equal(manifest.scope, '/Maderovalidades/');
@@ -33,7 +38,7 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
-assert.match(sw, /madero-control-v27/);
+assert.match(sw, /madero-control-v28/);
 assert.match(html, /id="tab-home"/);
 assert.match(html, /class="reference-sidebar"/);
 assert.match(html, /class="reference-kpis"/);
