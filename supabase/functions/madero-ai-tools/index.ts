@@ -1,5 +1,39 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const MAX_REQUEST_BYTES = 16 * 1024;
+
+const readRequestJson = async (request: Request): Promise<unknown> => {
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
+    throw new RangeError("REQUEST_TOO_LARGE");
+  }
+  const reader = request.body?.getReader();
+  if (!reader) throw new SyntaxError("EMPTY_BODY");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_REQUEST_BYTES) {
+        await reader.cancel();
+        throw new RangeError("REQUEST_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+};
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -41,7 +75,14 @@ Deno.serve(async (request: Request) => {
   const { data: authData, error: authError } = await supabase.auth.getUser(tokenMatch[1]);
   if (authError || !authData.user) return reply(401, { error: "Sessão inválida." });
   let raw: unknown;
-  try { raw = await request.json(); } catch { return reply(400, { error: "JSON inválido." }); }
+  try {
+    raw = await readRequestJson(request);
+  } catch (error) {
+    if (error instanceof RangeError && error.message === "REQUEST_TOO_LARGE") {
+      return reply(413, { error: "O corpo da requisição excede o limite de 16 KB." });
+    }
+    return reply(400, { error: "JSON inválido." });
+  }
   if (!isRecord(raw)) return reply(400, { error: "O corpo deve ser um objeto JSON." });
   const storeCode = typeof raw.store_code === "string" ? raw.store_code.trim() : "";
   const intent = typeof raw.intent === "string" ? raw.intent : "";
