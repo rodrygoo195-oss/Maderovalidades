@@ -192,7 +192,7 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
     except ValueError:
         quantity = None
     unit = unique_label_value(re.compile(r"^\s*UN(?:ID(?:ADE)?)?\s*[:#.-]\s*([A-Z]{1,5})\b", re.I))
-    product_code = unique_label_value(re.compile(r"\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\s*[:#.-]?\s*(\d{6,20})\b", re.I))
+    product_code = unique_label_value(re.compile(r"\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\s*[:#.-]*\s*(\d{6,20})\b", re.I))
     supplier = unique_label_value(re.compile(r"^\s*FORN(?:ECEDOR)?\s*[:#.-]\s*(.+?)\s*$", re.I))
 
     warnings: list[str] = []
