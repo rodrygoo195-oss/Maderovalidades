@@ -180,6 +180,21 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
     product = product_candidates[0].text[:120] if product_candidates else None
     product_conf = min(product_candidates[0].confidence, 0.70) if product_candidates else 0.0
 
+    # Explicitly labelled logistics fields; ambiguous/multiple values stay empty.
+    def unique_label_value(pattern: re.Pattern[str]) -> str | None:
+        values = [match.group(1).strip() for line in lines for match in [pattern.search(line.text)] if match]
+        unique = list(dict.fromkeys(values))
+        return unique[0] if len(unique) == 1 else None
+
+    quantity_raw = unique_label_value(re.compile(r"\\b(?:QTDE|QUANT(?:IDADE)?)\\s*[:#]?\\s*(\\d+(?:[.,]\\d+)?)", re.I))
+    try:
+        quantity = float(quantity_raw.replace(",", ".")) if quantity_raw else None
+    except ValueError:
+        quantity = None
+    unit = unique_label_value(re.compile(r"^\\s*UN(?:ID(?:ADE)?)?\\s*[:#.-]\\s*([A-Z]{1,5})\\b", re.I))
+    product_code = unique_label_value(re.compile(r"\\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\\s*[:#.-]?\\s*(\\d{6,20})\\b", re.I))
+    supplier = unique_label_value(re.compile(r"^\\s*FORN(?:ECEDOR)?\\s*[:#.-]\\s*(.+?)\\s*$", re.I))
+
     warnings: list[str] = []
     invalid_expiry_year = False
     for index, line in enumerate(lines):
@@ -210,6 +225,10 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "product": product,
         "product_confidence": round(product_conf, 4),
+        "quantity": quantity,
+        "unit": unit,
+        "product_code": product_code,
+        "supplier": supplier,
         "lot": lot,
         "lot_confidence": round(lot_conf, 4),
         "manufacture_date": manufacture,
