@@ -293,7 +293,7 @@
     #btnCaptureLabel{min-height:48px;touch-action:manipulation;}
 
     /* REFERÊNCIA APROVADA — layout estrutural desktop + mobile */
-    .reference-sidebar{position:fixed;z-index:30;left:0;top:0;bottom:0;width:258px;padding:24px 16px 18px;background:linear-gradient(180deg,#080808,#14120e);border-right:1px solid rgba(201,154,59,.42);display:flex;flex-direction:column}
+    .reference-sidebar{position:fixed;z-index:30;left:0;top:0;bottom:0;width:258px;padding:max(28px, env(safe-area-inset-top)) 16px 18px;background:linear-gradient(180deg,#080808,#14120e);border-right:1px solid rgba(201,154,59,.42);display:flex;flex-direction:column}
     .sidebar-brand{padding:6px 10px 30px;text-align:center;display:flex;flex-direction:column;line-height:1}
     .sidebar-brand span{font-family:Georgia,serif;font-size:34px;letter-spacing:-1.5px;color:#f7f4ee}
     .sidebar-brand strong{font-size:21px;letter-spacing:5px;color:#d6a443;margin-top:6px}
@@ -512,7 +512,7 @@
     @media (min-width: 761px) and (max-width: 900px) {
       .reference-sidebar {
         position: sticky; top: 0; left: auto; right: auto; bottom: auto;
-        z-index: 40; width: 100%; height: auto; padding: 10px 14px;
+        z-index: 40; width: 100%; height: auto; padding: max(28px, env(safe-area-inset-top)) 14px 10px;
         border-right: 0; border-bottom: 1px solid rgba(201,154,59,.42);
         background: rgba(8,8,8,.98); overflow: hidden;
       }
