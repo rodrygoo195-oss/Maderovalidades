@@ -51,22 +51,12 @@ Deno.serve(async (request: Request) => {
   if (payload.enhanced_image_base64 !== undefined && payload.enhanced_image_base64 !== null && typeof payload.enhanced_image_base64 !== "string") {
     return json(422, { error: "Imagem melhorada inválida." });
   }
-  if (payload.existing_products !== undefined && !Array.isArray(payload.existing_products)) {
-    return json(422, { error: "Catálogo de conferência inválido." });
-  }
   const storeCode = payload.store_code.trim();
   const image = payload.image_base64;
   const enhancedImage = typeof payload.enhanced_image_base64 === "string" ? payload.enhanced_image_base64 : "";
   const mime = typeof payload.mime_type === "string" ? payload.mime_type.toLowerCase() : "image/jpeg";
-  const suppliedCatalog = Array.isArray(payload.existing_products) ? payload.existing_products : [];
-  if (suppliedCatalog.length > 150 || suppliedCatalog.some((item) => !item || typeof item !== "object" || Array.isArray(item))) {
-    return json(422, { error: "Catálogo de conferência inválido." });
-  }
-  const existingProducts = suppliedCatalog.map((item) => ({
-    product: String(item.product || "").slice(0, 120),
-    lot: String(item.lot || "").slice(0, 80),
-    expiry_date: String(item.expiry_date || "").slice(0, 10),
-  }));
+  // The catalog is loaded server-side from the authenticated unit snapshot.
+  // Never trust a product list supplied by the browser for duplicate checks or AI matching.
   if (!storeCode || storeCode.length > 12 || !image || image.length > 17_000_000 || enhancedImage.length > 17_000_000) {
     return json(422, { error: "Dados da imagem ou unidade inválidos." });
   }
@@ -86,6 +76,36 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
+    const { data: catalogStates, error: catalogError } = await supabase
+      .from("mc_operational_state")
+      .select("module,payload")
+      .eq("store_code", storeCode)
+      .in("module", ["batches", "inventory"]);
+    if (catalogError) return json(503, { error: "Não foi possível consultar o catálogo sincronizado desta unidade." });
+
+    const existingProducts: Array<{ product: string; sku: string; unit: string; lot: string; expiry_date: string }> = [];
+    const seen = new Set<string>();
+    for (const stateRow of catalogStates ?? []) {
+      const rows = Array.isArray(stateRow.payload) ? stateRow.payload : [];
+      for (const row of rows) {
+        if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+        const item = row as Record<string, unknown>;
+        if (typeof item.store === "string" && item.store !== storeCode) continue;
+        const product = String(item.prod ?? item.product ?? item.name ?? "").trim().slice(0, 120);
+        const sku = String(item.sku ?? item.productCode ?? item.product_code ?? item.code ?? "").trim().slice(0, 40);
+        if (!product) continue;
+        const lot = String(item.lot ?? "").trim().slice(0, 80);
+        const expiryDate = String(item.exp ?? item.expiry_date ?? item.expiryDate ?? "").trim().slice(0, 10);
+        const unit = String(item.unit ?? "").trim().slice(0, 12);
+        const key = [sku.toUpperCase(), product.toLocaleLowerCase("pt-BR"), lot, expiryDate, unit].join("|");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        existingProducts.push({ product, sku, unit, lot, expiry_date: expiryDate });
+        if (existingProducts.length >= 500) break;
+      }
+      if (existingProducts.length >= 500) break;
+    }
+
     const response = await fetch(new URL("/v1/read-label", aiUrl), {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Madero-AI-Key": aiKey },
