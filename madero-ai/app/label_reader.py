@@ -191,7 +191,7 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
         return value, min(score for candidate, score in matches if candidate == value)
 
     quantity_raw, quantity_confidence = unique_label_match(
-        re.compile(r"\\b(?:QTDE|QUANT(?:IDADE)?)\\s*[:#]?\\s*(\\d+(?:[.,]\\d+)?)", re.I)
+        re.compile(r"\b(?:QTDE|QUANT(?:IDADE)?)\s*[:#]?\s*(\d+(?:[.,]\d+)?)", re.I)
     )
     try:
         quantity = float(quantity_raw.replace(",", ".")) if quantity_raw else None
@@ -199,13 +199,13 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
         quantity = None
         quantity_confidence = 0.0
     unit, unit_confidence = unique_label_match(
-        re.compile(r"^\\s*UN(?:ID(?:ADE)?)?\\s*[:#.-]\\s*([A-Z]{1,5})\\b", re.I)
+        re.compile(r"^\s*UN(?:ID(?:ADE)?)?\s*[:#.-]\s*([A-Z]{1,5})\b", re.I)
     )
     product_code, product_code_confidence = unique_label_match(
-        re.compile(r"\\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\\s*[:#.-]*\\s*(\\d{6,20})\\b", re.I)
+        re.compile(r"\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\s*[:#.-]*\s*(\d{6,20})\b", re.I)
     )
     supplier, _ = unique_label_match(
-        re.compile(r"^\\s*FORN(?:ECEDOR)?\\s*[:#.-]\\s*(.+?)\\s*$", re.I)
+        re.compile(r"^\s*FORN(?:ECEDOR)?\s*[:#.-]\s*(.+?)\s*$", re.I)
     )
 
     warnings: list[str] = []
