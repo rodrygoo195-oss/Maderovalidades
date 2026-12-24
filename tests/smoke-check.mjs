@@ -11,6 +11,12 @@ const workflow = read('.github/workflows/build-apk.yml');
 
 assert.match(html, /<select id="gate-code"[^>]*>\s*<option value="">Selecione a loja/);
 assert.match(html, /id="gate-actor"[^>]*placeholder=/);
+assert.match(html, /CRIAR MINHA CONTA/);
+assert.match(html, /AGUARDANDO APROVAÇÃO/);
+assert.match(html, /mc_submit_access_request/);
+assert.match(html, /mc_decide_access_request_v3/);
+assert.match(html, /function checkPendingApproval\(\)/);
+assert.doesNotMatch(html, /invite-accept-code|mc_accept_invite|mc_admin_create_invite|GERAR CONVITE/);
 assert.match(html, /Aguardando autenticação/);
 assert.doesNotMatch(html, /Cambuí \(0223\)|João Silva • Gerente/);
 assert.match(html, /storeCode: '', storeName: ''/);
@@ -39,7 +45,7 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
-assert.match(sw, /madero-control-v28/);
+assert.match(sw, /madero-control-v30/);
 assert.match(html, /id="tab-home"/);
 assert.match(html, /class="reference-sidebar"/);
 assert.match(html, /class="reference-kpis"/);
