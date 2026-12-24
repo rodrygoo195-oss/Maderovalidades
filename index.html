@@ -563,6 +563,16 @@
       </div>
       <button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="resetPassword()">ESQUECI MINHA SENHA</button>
       <div id="auth-status" class="sub" style="margin-top:10px;white-space:pre-wrap;"></div>
+      <div id="password-recovery-panel" class="card-soft hidden" style="margin-top:12px;text-align:left;" aria-live="polite">
+        <strong>Definir nova senha</strong>
+        <div class="sub" style="margin-top:4px;">O link foi validado. Crie uma nova senha para sua conta.</div>
+        <label for="recovery-password">Nova senha</label>
+        <input id="recovery-password" type="password" autocomplete="new-password" placeholder="Mínimo de 12 caracteres" />
+        <label for="recovery-password-confirm">Confirmar nova senha</label>
+        <input id="recovery-password-confirm" type="password" autocomplete="new-password" placeholder="Digite a senha novamente" />
+        <button id="btn-save-recovery-password" class="btn btn-block" style="margin-top:10px;" onclick="completePasswordRecovery()">SALVAR NOVA SENHA</button>
+        <div id="password-recovery-status" class="sub" style="margin-top:8px;white-space:pre-wrap;"></div>
+      </div>
     </div>
   </div>
 
@@ -1723,11 +1733,53 @@
     }
 
     async function resetPassword() {
-      if (!sb) return authMessage('Conexao com Supabase indisponivel.');
+      if (!sb) return authMessage('Conexão com Supabase indisponível.');
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
-      if (!email) return authMessage('Informe seu e-mail para receber o link de redefinicao.');
-      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
-      authMessage(error ? error.message : 'Se o e-mail estiver cadastrado, voce recebera as instrucoes de redefinicao.');
+      if (!email) return authMessage('Informe seu e-mail para receber o link de redefinição.');
+      authMessage('Enviando link de redefinição...');
+      try {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+        authMessage(error ? error.message : 'Se o e-mail estiver cadastrado, você receberá as instruções. Abra o link neste mesmo navegador.');
+      } catch (error) {
+        authMessage(error?.message || 'Não foi possível solicitar a redefinição agora.');
+      }
+    }
+
+    function showPasswordRecovery() {
+      const panel = document.getElementById('password-recovery-panel');
+      if (!panel) return;
+      panel.classList.remove('hidden');
+      document.getElementById('password-recovery-status').textContent = 'Link de recuperação reconhecido. Defina sua nova senha abaixo.';
+      document.getElementById('recovery-password')?.focus();
+      document.getElementById('entry-gate')?.classList.remove('hidden');
+    }
+
+    async function completePasswordRecovery() {
+      if (!sb) return;
+      const password = document.getElementById('recovery-password').value;
+      const confirmation = document.getElementById('recovery-password-confirm').value;
+      const status = document.getElementById('password-recovery-status');
+      const button = document.getElementById('btn-save-recovery-password');
+      if (password !== confirmation) { status.textContent = 'As senhas não coincidem.'; return; }
+      const issues = validateMaderoPassword(password);
+      if (issues.length) { status.textContent = 'A senha precisa conter: ' + issues.join(', ') + '.'; return; }
+      button.disabled = true;
+      status.textContent = 'Atualizando sua senha com segurança...';
+      try {
+        const { error } = await sb.auth.updateUser({ password });
+        if (error) throw error;
+        await sb.auth.signOut();
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+        document.getElementById('password-recovery-panel').classList.add('hidden');
+        document.getElementById('recovery-password').value = '';
+        document.getElementById('recovery-password-confirm').value = '';
+        authMessage('Senha alterada com sucesso. Entre com seu e-mail e a nova senha.');
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = error?.message || 'Não foi possível atualizar a senha. Solicite um novo link de recuperação.';
+      } finally {
+        button.disabled = false;
+      }
     }
 
     async function acceptInviteFromGate() {
@@ -2483,8 +2535,19 @@
     }
 
     function closeModal() { document.getElementById('modal-backdrop').classList.add('hidden'); }
-    function openChangePasswordModal() {
-      toast('Use “Esqueci minha senha” na tela de entrada para redefinir sua senha pelo Supabase.');
+    async function openChangePasswordModal() {
+      if (!sb) return toast('Conexão com Supabase indisponível.');
+      try {
+        const { data, error: userError } = await sb.auth.getUser();
+        if (userError) throw userError;
+        const email = data?.user?.email;
+        if (!email) return toast('Não foi possível identificar o e-mail da conta. Saia e entre novamente.');
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+        if (error) throw error;
+        toast('Enviamos um link para trocar a senha do seu e-mail cadastrado.');
+      } catch (error) {
+        toast(error?.message || 'Não foi possível enviar o link de troca de senha.');
+      }
     }
     async function saveNewPersonalPin() {
       toast('Senhas locais foram desativadas. Use a redefinicao pelo Supabase Auth.');
@@ -2767,11 +2830,21 @@
       populateGateStores();
       if (sb) { const { data: gateStores } = await sb.from('stores').select('code,name').order('code'); if (gateStores) populateGateStores(gateStores); }
       const restoreStoreCode = state.sessionEntered ? String(state.storeCode || '').trim().toUpperCase() : '';
+      const recoveryFromUrl = /(?:^|[&#])type=recovery(?:&|$)/.test(window.location.hash);
       state.sessionEntered = false; // A sessão só será restaurada após validação no Supabase.
       syncGate(); applyRbac();
+      if (recoveryFromUrl) showPasswordRecovery();
       if (sb) {
+        // Register before getSession so PASSWORD_RECOVERY is not missed on deep-link return.
+        sb.auth.onAuthStateChange(async (event, session) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            showPasswordRecovery();
+            return;
+          }
+          if (event === 'SIGNED_OUT' || !session) { state.sessionEntered = false; syncGate(); }
+        });
         const { data } = await sb.auth.getSession();
-        if (data?.session?.user) {
+        if (data?.session?.user && !recoveryFromUrl) {
           if (restoreStoreCode && lookupStore(restoreStoreCode)) {
             document.getElementById('gate-code').value = restoreStoreCode;
             onGateCodeInput();
@@ -2779,9 +2852,6 @@
           try { await loadAuthorizedProfile(data.session.user); syncGate(); applyRbac(); renderAll(); showTab('home'); }
           catch (_) { await sb.auth.signOut(); state.sessionEntered = false; syncGate(); }
         }
-        sb.auth.onAuthStateChange(async (event, session) => {
-          if (event === 'SIGNED_OUT' || !session) { state.sessionEntered = false; syncGate(); }
-        });
       }
     })();
     if ('serviceWorker' in navigator) {
