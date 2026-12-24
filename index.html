@@ -1934,12 +1934,20 @@
     function populateGateStores(rows = []) {
       const select = document.getElementById('gate-code');
       if (!select) return;
-      const merged = { ...OFFICIAL_STORES, ...Object.fromEntries((rows || []).map(x => [String(x.code), x.name])) };
+      const registeredRows = (rows || []).filter(x => x?.code && x?.name);
+      if (!registeredRows.length) {
+        select.innerHTML = '<option value="">Nenhuma filial disponível</option>';
+        select.value = '';
+        onGateCodeInput();
+        return;
+      }
+      const merged = Object.fromEntries(registeredRows.map(x => [String(x.code), x.name]));
+      state.stores = { ...state.stores, ...merged };
       const current = select.value;
       select.innerHTML = '<option value="">Selecione a loja...</option>' + Object.entries(merged)
         .sort((a,b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }))
         .map(([code,name]) => `<option value="${escapeWasteText(code)}">${escapeWasteText(code)} — ${escapeWasteText(name)}</option>`).join('');
-      select.value = current || '';
+      select.value = Object.prototype.hasOwnProperty.call(merged, current) ? current : '';
       onGateCodeInput();
     }
 
