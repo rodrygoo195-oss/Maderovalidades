@@ -1947,7 +1947,10 @@
       if (!select) return;
       const registeredRows = (rows || []).filter(x => x?.code && x?.name);
       if (!registeredRows.length) {
-        select.innerHTML = '<option value="">Nenhuma filial disponível</option>';
+        // Uma chamada inicial sem dados não pode apagar o catálogo já carregado.
+        // Mantém as opções existentes durante o carregamento ou em falhas temporárias da rede.
+        if (select.options.length > 1) return;
+        select.innerHTML = '<option value="">Carregando filiais...</option>';
         select.value = '';
         onGateCodeInput();
         return;
@@ -2841,8 +2844,15 @@
 
     (async function init() {
       loadState();
-      populateGateStores();
-      if (sb) { const { data: gateStores } = await sb.from('stores').select('code,name').order('code'); if (gateStores) populateGateStores(gateStores); }
+      populateGateStores(Object.entries({ ...OFFICIAL_STORES, ...(state.stores || {}) }).map(([code, name]) => ({ code, name })));
+      if (sb) {
+        const { data: gateStores, error: gateStoresError } = await sb.from('stores').select('code,name').order('code');
+        if (!gateStoresError && Array.isArray(gateStores) && gateStores.length) populateGateStores(gateStores);
+        else {
+          console.warn('Não foi possível atualizar o catálogo de filiais; mantendo o catálogo local:', gateStoresError?.message || 'resposta vazia');
+          populateGateStores(Object.entries({ ...OFFICIAL_STORES, ...(state.stores || {}) }).map(([code, name]) => ({ code, name })));
+        }
+      }
       const restoreStoreCode = state.sessionEntered ? String(state.storeCode || '').trim().toUpperCase() : '';
       const recoveryFromHash = /(?:^|[&#])type=recovery(?:&|$)/.test(window.location.hash);
       const authCode = new URLSearchParams(window.location.search).get('code');
