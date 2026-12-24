@@ -802,9 +802,9 @@
             </select>
           </div>
           <div style="flex:1;">
-            <label for="rec-price">Custo unit. (R$)</label>
-            <input id="rec-price" type="number" step="0.01" placeholder="Preço da nota fiscal" />
-            <small id="rec-cost-hint" class="sub">Ao reconhecer um produto, o último custo recebido será sugerido. Confirme com a nota fiscal.</small>
+            <label for="rec-price">Valor total do lote (R$)</label>
+            <input id="rec-price" type="number" min="0" step="0.01" placeholder="Total pago neste lote" />
+            <small id="rec-cost-hint" class="sub">Informe o valor total pago pelo lote. O custo unitário será calculado pelo total dividido pela quantidade.</small>
           </div>
         </div>
 
@@ -1525,19 +1525,29 @@
     function normalizeProductName(value) { return String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' '); }
     function productCatalogRows() {
       const store = state.storeCode;
-      const records = [...(state.batches || []).filter(x => x.store === store),
-        ...(state.movements || []).filter(x => x.store === store && (x.type === 'ENTRADA' || (x.type === 'DESCARTE' && ['lote_recebido','historico_recebimento'].includes(x.costSource))))];
+      // Cada ENTRADA representa uma compra/lote. Média ponderada por SKU e unidade.
+      const entries = (state.movements || []).filter(x => x.store === store && x.type === 'ENTRADA');
+      const records = entries.length ? entries : (state.batches || []).filter(x => x.store === store);
       const byKey = new Map();
       records.forEach(item => {
         const sku = normSku(item.sku || item.productCode || '');
         const prod = String(item.prod || item.product || '').trim();
-        const unitCost = Number(item.price ?? item.unitCost ?? 0);
-        if (!prod || !(unitCost > 0) || !Number.isFinite(unitCost)) return;
-        const key = sku || normalizeProductName(prod), at = item.createdAt || item.ts || '';
-        const previous = byKey.get(key);
-        if (!previous || String(at) >= String(previous.updatedAt || '')) byKey.set(key, { sku, prod, unit: String(item.unit || 'un'), unitCost, updatedAt: at });
+        const qty = Number(item.qtyReceived ?? item.qty ?? 0);
+        const unit = String(item.unit || 'un').trim();
+        const rawTotal = Number(item.totalValue ?? item.value ?? 0);
+        const unitCost = Number(item.unitCost ?? item.price ?? 0);
+        const totalValue = rawTotal > 0 ? rawTotal : qty * unitCost;
+        if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(totalValue) || totalValue <= 0) return;
+        const key = (sku || normalizeProductName(prod)) + '|' + unit.toLocaleLowerCase('pt-BR');
+        const row = byKey.get(key) || { sku, prod, unit, totalValue: 0, totalQty: 0, updatedAt: '' };
+        row.totalValue += totalValue; row.totalQty += qty;
+        const at = item.createdAt || item.ts || '';
+        if (String(at) >= String(row.updatedAt)) { row.updatedAt = at; row.prod = prod; }
+        byKey.set(key, row);
       });
-      return [...byKey.values()].sort((a,b) => a.prod.localeCompare(b.prod, 'pt-BR'));
+      return [...byKey.values()].filter(x => x.totalQty > 0)
+        .map(x => ({ ...x, unitCost: x.totalValue / x.totalQty }))
+        .sort((a,b) => a.prod.localeCompare(b.prod, 'pt-BR'));
     }
     function findCatalogProduct(sku, prod) {
       const rows = productCatalogRows(), code = normSku(sku);
@@ -1564,11 +1574,9 @@
       if (!product) return;
       if (skuEl && !skuEl.value.trim()) skuEl.value = product.sku;
       if (prodEl && !prodEl.value.trim()) prodEl.value = product.prod;
-      const price = document.getElementById('rec-price');
-      if (price && !(Number(price.value) > 0)) price.value = product.unitCost.toFixed(2);
       applyProductUnit(document.getElementById('rec-unit'), product.unit);
       const hint = document.getElementById('rec-cost-hint');
-      if (hint) hint.textContent = 'Último custo recebido: ' + money(product.unitCost) + '/' + product.unit + '. Confira e atualize conforme a nota fiscal.';
+      if (hint) hint.textContent = 'Custo médio atual: ' + money(product.unitCost) + '/' + product.unit + '. Informe o valor total desta nova compra.';
     }
     function syncWasteProduct() {
       const skuEl = document.getElementById('waste-sku'), prodEl = document.getElementById('waste-prod');
@@ -1582,7 +1590,7 @@
       if (prodEl) prodEl.value = product.prod;
       if (cost) cost.value = product.unitCost.toFixed(2);
       applyProductUnit(document.getElementById('waste-unit'), product.unit);
-      if (hint) hint.textContent = 'Custo automático do último recebimento: ' + money(product.unitCost) + '/' + product.unit + '.';
+      if (hint) hint.textContent = 'Custo médio ponderado do produto: ' + money(product.unitCost) + '/' + product.unit + '.';
       updateWastePreview();
     }
     function updateWastePreview() {
@@ -2206,7 +2214,8 @@
       const mfg = document.getElementById('rec-mfg')?.value || '';
       const qty = Number(document.getElementById('rec-qty').value);
       const unit = document.getElementById('rec-unit').value;
-      const price = Number(document.getElementById('rec-price').value) || 0;
+      const totalValue = Number(document.getElementById('rec-price').value) || 0;
+      const unitCost = qty > 0 ? totalValue / qty : 0;
       if (!prod || !lot || !exp || !Number.isFinite(qty) || qty <= 0) {
         return toast('Confira produto, lote, validade e quantidade antes de adicionar.');
       }
@@ -2218,7 +2227,8 @@
         item.lot === lot && item.exp === exp
       );
       if (duplicate) return toast('Esta etiqueta já está na lista de conferência.');
-      pendingLabelQueue.push({ prod, sku, lot, exp, mfg, qty, unit, price, sector: document.getElementById('rec-sector').value });
+      if (!Number.isFinite(totalValue) || totalValue <= 0) return toast('Informe o valor total pago pelo lote.');
+      pendingLabelQueue.push({ prod, sku, lot, exp, mfg, qty, unit, totalValue, unitCost, sector: document.getElementById('rec-sector').value });
       renderLabelGrouping();
       ['rec-sku','rec-prod','rec-lot','rec-qty','rec-price','rec-exp','rec-mfg'].forEach(id => {
         const el = document.getElementById(id); if (el) el.value = '';
@@ -2246,12 +2256,14 @@
         state.batches.push({
           id: batchId, store: state.storeCode, sku, prod: item.prod, lot: item.lot,
           sector: item.sector, exp: item.exp, mfg: item.mfg,
-          qty: item.qty, qtyReceived: item.qty, unit: item.unit, price: item.price, createdAt: now
+          qty: item.qty, qtyReceived: item.qty, unit: item.unit, price: item.unitCost,
+          unitCost: item.unitCost, totalValue: item.totalValue, createdAt: now
         });
         state.movements.push({
           id: 'm_' + crypto.randomUUID(), type: 'ENTRADA', store: state.storeCode,
           sku, prod: item.prod, lot: item.lot, qty: item.qty, unit: item.unit,
-          price: item.price, unitCost: item.price, value: Math.round(item.qty * item.price * 100) / 100, ts: now
+          price: item.unitCost, unitCost: item.unitCost, value: Math.round(item.totalValue * 100) / 100,
+          totalValue: item.totalValue, ts: now
         });
         pushAudit('LOTE', 'Recebido: ' + sku + ' • ' + item.prod + ' (' + item.qty + ' ' + item.unit + ')');
       });
@@ -2272,15 +2284,18 @@
       const mfg = document.getElementById('rec-mfg')?.value || '';
       const qty = Number(document.getElementById('rec-qty').value);
       const unit = document.getElementById('rec-unit').value;
-      const price = Number(document.getElementById('rec-price').value) || 0;
+      const totalValue = Number(document.getElementById('rec-price').value) || 0;
+      const unitCost = qty > 0 ? totalValue / qty : 0;
       if (!prod || !exp || qty <= 0 || !Number.isFinite(qty)) return toast('Preencha produto, validade e quantidade válida.');
+      if (!Number.isFinite(totalValue) || totalValue <= 0) return toast('Informe o valor total pago pelo lote.');
       if (mfg && mfg > exp) return toast('A fabricação não pode ser posterior à validade.');
       if (!isValidIsoDate(exp) || (mfg && !isValidIsoDate(mfg))) return toast('Data de validade ou fabricação inválida.');
 
       const batchId = `b_${crypto.randomUUID()}`;
-      const batch = { id: batchId, store: state.storeCode, sku, prod, lot, sector, exp, mfg, qty, qtyReceived: qty, unit, price, createdAt: new Date().toISOString() };
+      const now = new Date().toISOString();
+      const batch = { id: batchId, store: state.storeCode, sku, prod, lot, sector, exp, mfg, qty, qtyReceived: qty, unit, price: unitCost, unitCost, totalValue, createdAt: now };
       state.batches.push(batch);
-      state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, price, unitCost: price, value: Math.round(qty * price * 100) / 100, ts: new Date().toISOString() });
+      state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, price: unitCost, unitCost, value: Math.round(totalValue * 100) / 100, totalValue, ts: now });
       pushAudit('LOTE', `Recebido: ${sku} • ${prod} (${qty} ${unit})`);
       saveState();
       ['rec-sku','rec-prod','rec-lot','rec-qty','rec-price','rec-exp','rec-mfg'].forEach(id => document.getElementById(id).value = '');
