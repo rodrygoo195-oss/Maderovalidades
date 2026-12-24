@@ -48,7 +48,7 @@ assert.ok(html.includes('name="viewport" content="width=device-width, initial-sc
 assert.match(html, /padding:max\(28px, env\(safe-area-inset-top\)\)/, 'Mobile navigation must stay below the Android/iOS status bar');
 assert.match(html, /top:calc\(52px \+ max\(28px, env\(safe-area-inset-top\)\)\)/, 'Sticky header must account for the safe-area-aware navigation height');
 assert.match(html, /notation: 'compact'/, 'Sales chart values must use compact currency labels on narrow screens');
-assert.match(html, /title="\\$\{escapeWasteText\(fullValue\)\}"/, 'Compact chart labels must retain the exact amount as a tooltip');
+assert.match(html, /title="\$\{escapeWasteText\(fullValue\)\}"/, 'Compact chart labels must retain the exact amount as a tooltip');
 
 assert.ok(!html.includes('user-scalable=no') && !html.includes('maximum-scale=1.0'));
 assert.ok(html.includes('@media (min-width: 761px) and (max-width: 900px)'));
