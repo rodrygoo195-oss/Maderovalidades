@@ -40,6 +40,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["service"], "madero-ai")
 
+    def test_startup_preloads_model_when_enabled_and_configured(self):
+        with patch.dict(os.environ, {"MADERO_AI_PRELOAD_OCR": "true", "MADERO_AI_API_KEY": "expected-secret"}):
+            with patch.object(main, "get_engine") as engine:
+                main.preload_ocr_engine()
+        engine.assert_called_once()
+
+    def test_startup_skips_model_preload_when_disabled(self):
+        with patch.dict(os.environ, {"MADERO_AI_PRELOAD_OCR": "false", "MADERO_AI_API_KEY": "expected-secret"}):
+            with patch.object(main, "get_engine") as engine:
+                main.preload_ocr_engine()
+        engine.assert_not_called()
+
     def test_read_requires_configured_server_secret(self):
         with patch.dict(os.environ, {}, clear=True):
             response = self.client.post("/v1/read-label", json=self.payload)
