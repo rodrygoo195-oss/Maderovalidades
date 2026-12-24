@@ -1,14 +1,7 @@
-# Etiquetas sintéticas de QA — 1.000 casos
+# Etiquetas sintéticas de QA — 2.000 casos
 
 Gerador: `python -m tests.generate_synthetic_labels`
 
-O gerador cria `tests/fixtures/synthetic_labels_1000.jsonl` com 1.000 etiquetas
-100% fictícias, marcadas como QA-SIMULADA. Varia produto, lote, datas e confiança
-de OCR. 800 casos têm campos legíveis; 100 têm validade conflitante; 100 têm
-data corrompida simulando erro de OCR. Os 200 casos ambíguos devem ser enviados
-para conferência manual.
+O gerador cria `tests/fixtures/synthetic_labels_2000.jsonl` com 2.000 etiquetas fictícias marcadas como QA-SIMULADA. A distribuição esperada é 1.600 casos com validade legível, 200 com validade conflitante e 200 com data corrompida. Os 400 casos ambíguos devem permanecer sem validade automática e seguir para conferência manual.
 
-**Segurança:** estes dados são apenas fixtures de teste. Não representam
-fornecedores, lotes ou datas reais e nunca devem ser importados para o estoque.
-Os testes exercitam a extração de texto já reconhecido; não medem a taxa de
-acerto do PaddleOCR em fotografias.
+**Segurança e escopo:** fixtures sintéticas, sem escrita no estoque. Os testes medem extração determinística de texto OCR já fornecido; não medem o reconhecimento de fotografias pelo PaddleOCR. 100% de aprovação significa apenas que todas as expectativas desta bateria sintética passaram, não que o OCR tenha 100% de precisão no mundo real.
