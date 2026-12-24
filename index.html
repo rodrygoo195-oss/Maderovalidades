@@ -532,7 +532,7 @@
         <span class="brand-title">MADERO CONTROL</span>
         <span class="ver-pill">v22-CONVITES</span>
       </div>
-      <div class="sub">Informe a filial, seu nome, cargo e chave de acesso para iniciar o turno.</div>
+      <div class="sub">Selecione sua loja e entre com seu e-mail corporativo e senha. Seu cargo e suas permissões são carregados automaticamente.</div>
 
       <label for="gate-code">Selecione sua loja</label>
       <select id="gate-code" onchange="onGateCodeInput()"><option value="">Selecione a loja...</option></select>
@@ -549,7 +549,7 @@
       <label for="gate-email">E-mail corporativo</label>
       <input id="gate-email" type="email" placeholder="nome@empresa.com" autocomplete="username" />
       <label for="gate-password">Senha</label>
-      <input id="gate-password" type="password" placeholder="Crie sua senha (mínimo 12 caracteres)" autocomplete="new-password" />
+      <input id="gate-password" type="password" placeholder="Digite sua senha (12+ caracteres no primeiro cadastro)" autocomplete="current-password" />
       <div class="sub" style="margin-top:6px;">Acesso individual. O cargo e as lojas serão carregados das permissões aprovadas no Supabase.</div>
       <button class="btn btn-block" style="margin-top:14px;" onclick="enterSystem()">ENTRAR COM E-MAIL</button>
       <div class="card-soft" style="margin-top:12px;text-align:left;">
@@ -1853,6 +1853,12 @@
       if (!sb) return authMessage('Conexao com Supabase indisponivel.');
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
       const password = document.getElementById('gate-password').value;
+      const storeCode = document.getElementById('gate-code').value.trim().toUpperCase();
+      if (!storeCode) {
+        authMessage('Antes de entrar, selecione sua loja na lista acima.');
+        document.getElementById('gate-code').focus();
+        return;
+      }
       if (!email || !password) return authMessage('Informe e-mail e senha.');
       authMessage('Autenticando...');
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
