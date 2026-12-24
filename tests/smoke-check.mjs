@@ -185,10 +185,10 @@ assert.equal(catalogProduct.unitCost, 33.25, 'Waste lookup must use the latest r
 assert.equal(catalogProduct.unit, 'kg');
 assert.equal(catalogContext.catalogFns.findCatalogProduct('789002', 'Queijo prato'), null,
   'Product costs from another store must not leak into the active store');
-assert.match(html, /const cost = matchedProduct \\? matchedProduct\\.unitCost : costInput/);
-assert.match(html, /value: Math\\.round\\(qty \\* price \\* 100\\) \\/ 100/,
+assert.ok(html.includes('const cost = matchedProduct ? matchedProduct.unitCost : costInput'));
+assert.ok(html.includes('value: Math.round(qty * price * 100) / 100'),
   'Receiving movement must retain the unit cost and total received value');
-assert.match(html, /costSource:matchedProduct \\? 'historico_recebimento' : 'informado_manual'/);
+assert.ok(html.includes("costSource:matchedProduct ? 'historico_recebimento' : 'informado_manual'"));
 assert.match(html, /id="waste-sku"/);
 assert.match(html, /id="waste-cost-hint"/);
 
