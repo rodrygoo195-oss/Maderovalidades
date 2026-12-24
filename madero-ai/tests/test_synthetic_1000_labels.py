@@ -2,7 +2,7 @@
 import unittest
 
 from app.label_reader import extract_fields
-from tests.generate_synthetic_labels import build_cases
+from generate_synthetic_labels import build_cases
 
 
 class SyntheticThousandLabelTests(unittest.TestCase):
