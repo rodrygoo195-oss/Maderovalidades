@@ -530,9 +530,9 @@
     <div class="gate-card">
       <div class="brand-row">
         <span class="brand-title">MADERO CONTROL</span>
-        <span class="ver-pill">v22-CONVITES</span>
+        <span class="ver-pill">v23-APROVAÇÃO</span>
       </div>
-      <div class="sub">Selecione sua loja e entre com seu e-mail corporativo e senha. Seu cargo e suas permissões são carregados automaticamente.</div>
+      <div class="sub">Entre com sua conta ou crie seu cadastro. No cadastro, escolha a filial onde trabalha. O acesso será liberado após aprovação da liderança.</div>
 
       <label for="gate-code">Selecione sua loja</label>
       <select id="gate-code" onchange="onGateCodeInput()"><option value="">Selecione a loja...</option></select>
@@ -541,25 +541,21 @@
       <label for="gate-name">Nome oficial da unidade <span id="gate-lock-icon" class="hidden">🔒</span></label>
       <input id="gate-name" placeholder="Preenchido automaticamente" />
 
-      <label for="gate-actor">Nome do responsável (auditoria)</label>
-      <input id="gate-actor" placeholder="Ex: João Silva" />
+      <label for="gate-actor">Nome completo</label>
+      <input id="gate-actor" placeholder="Digite seu nome completo" autocomplete="name" />
       <div id="gate-actor-hint" class="sub hidden" style="color:#fde047;margin-top:4px;">Informe seu nome para o registro de auditoria.</div>
 
 
       <label for="gate-email">E-mail corporativo</label>
       <input id="gate-email" type="email" placeholder="nome@empresa.com" autocomplete="username" />
       <label for="gate-password">Senha</label>
-      <input id="gate-password" type="password" placeholder="Digite sua senha (12+ caracteres no primeiro cadastro)" autocomplete="current-password" />
+      <input id="gate-password" type="password" placeholder="Digite sua senha (mínimo 12 caracteres no cadastro)" autocomplete="current-password" />
       <div class="sub" style="margin-top:6px;">Acesso individual. O cargo e as lojas serão carregados das permissões aprovadas no Supabase.</div>
       <button class="btn btn-block" style="margin-top:14px;" onclick="enterSystem()">ENTRAR COM E-MAIL</button>
       <div class="card-soft" style="margin-top:12px;text-align:left;">
-        <strong>Primeiro acesso — convite obrigatório</strong>
-        <div class="sub" style="margin-top:4px;">Use exatamente o e-mail que recebeu o convite do ADM. Preencha seu nome, e-mail, crie uma senha e informe o código abaixo. Primeiro crie sua conta; depois confirme o e-mail recebido.</div>
-        <label for="invite-accept-code">1. Código do convite</label>
-        <input id="invite-accept-code" autocomplete="one-time-code" placeholder="Cole o código de 32 caracteres" />
-        <button class="btn btn-block" style="margin-top:8px;" onclick="createAccount()">1. CRIAR CONTA COM CONVITE</button>
-        <div class="sub" style="margin-top:8px;">Depois de confirmar o e-mail, volte aqui, entre com seu e-mail e senha e conclua a solicitação:</div>
-        <button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="acceptInviteFromGate()">2. JÁ TENHO CONTA — VALIDAR CONVITE</button>
+        <strong>Novo cadastro</strong>
+        <div class="sub" style="margin-top:4px;">Informe seu nome, e-mail, senha e selecione a filial acima. Após confirmar seu e-mail, sua solicitação ficará aguardando aprovação do ADM ou da liderança autorizada.</div>
+        <button class="btn btn-block" style="margin-top:10px;" onclick="createAccount()">CRIAR MINHA CONTA</button>
       </div>
       <button class="btn btn-ghost btn-block" style="margin-top:8px;" onclick="resetPassword()">ESQUECI MINHA SENHA</button>
       <div id="auth-status" class="sub" style="margin-top:10px;white-space:pre-wrap;"></div>
@@ -573,6 +569,13 @@
         <button id="btn-save-recovery-password" class="btn btn-block" style="margin-top:10px;" onclick="completePasswordRecovery()">SALVAR NOVA SENHA</button>
         <div id="password-recovery-status" class="sub" style="margin-top:8px;white-space:pre-wrap;"></div>
       </div>
+    </div>
+    <div id="pending-approval-panel" class="gate-card hidden" style="margin-top:14px;text-align:center;" aria-live="polite">
+      <div style="font-size:34px;margin-bottom:8px;">◷</div>
+      <div class="brand-title">AGUARDANDO APROVAÇÃO</div>
+      <div class="sub" id="pending-approval-message" style="margin-top:10px;">Sua solicitação foi enviada à liderança responsável pela filial.</div>
+      <div class="card-soft" style="margin-top:14px;text-align:left;"><strong>Solicitação recebida</strong><div class="sub" id="pending-approval-store" style="margin-top:5px;">Filial: —</div><div class="badge b-yellow" style="margin-top:8px;">Acesso pendente</div></div>
+      <button class="btn btn-ghost btn-block" style="margin-top:14px;" onclick="logoutPendingAccess()">SAIR DA CONTA</button>
     </div>
   </div>
 
@@ -1013,19 +1016,10 @@
         <div class="stat-grid" id="admin-summary-grid"></div>
         <div id="admin-stores-overview"></div>
       </div>
-      <div class="card" id="admin-invites-card">
-        <div class="row"><strong>Gerenciamento de convites</strong><button class="btn btn-ghost btn-sm" onclick="loadAdminInvites()">Atualizar</button></div>
-        <div class="sub" style="margin-top:4px;">Convites individuais, vinculados ao e-mail, cargo e loja. Validade de 15 minutos.</div>
-        <label for="admin-invite-email">E-mail do funcionário</label>
-        <input id="admin-invite-email" type="email" placeholder="funcionario@empresa.com" />
-        <label for="admin-invite-role">Cargo</label>
-        <select id="admin-invite-role"><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="gestor">Gestor</option><option value="go">G.O.</option></select>
-        <label for="admin-invite-store">Loja</label>
-        <select id="admin-invite-store"><option value="">Carregando lojas...</option></select>
-        <button class="btn btn-block" style="margin-top:10px;" onclick="createAdminInvite()">GERAR CONVITE</button>
-        <div id="admin-invite-result" class="card-soft hidden" style="margin-top:10px;"></div>
-        <div class="row" style="margin-top:14px;"><strong>Convites emitidos</strong><span class="sub">Mais recentes</span></div>
-        <div id="admin-invites-list" class="sub" style="margin-top:8px;">Carregando...</div>
+      <div class="card" id="admin-access-requests-card">
+        <div class="row"><strong>Solicitações de acesso</strong><button class="btn btn-ghost btn-sm" onclick="loadAccessRequests()">ATUALIZAR</button></div>
+        <div class="sub" style="margin-top:4px;">Aprove ou rejeite solicitações de funcionários. A filial solicitada aparece em cada pedido; o cargo é definido pela liderança.</div>
+        <div id="admin-access-requests-list" style="margin-top:10px;"><div class="sub">Carregando solicitações...</div></div>
       </div>
       <div class="card">
         <strong>Quem está usando (por loja)</strong>
@@ -1714,22 +1708,20 @@
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
       const password = document.getElementById('gate-password').value;
       const fullName = document.getElementById('gate-actor').value.trim();
-      const code = document.getElementById('invite-accept-code').value.trim();
-      if (!email || !password || !fullName || !code) return authMessage('Informe nome, e-mail, senha e código do convite.');
+      const storeCode = document.getElementById('gate-code').value.trim().toUpperCase();
+      if (!email || !password || !fullName || !storeCode) return authMessage('Informe nome, e-mail, senha e selecione sua filial.');
       const passwordIssues = validateMaderoPassword(password);
       if (passwordIssues.length) return authMessage('A senha precisa conter: ' + passwordIssues.join(', ') + '.');
 
-      authMessage('Verificando se este e-mail possui convite ativo...');
-      // O trigger no banco bloqueia a criação de qualquer usuário sem convite
-      // pendente para o mesmo e-mail. O código é consumido/validado após login.
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin + window.location.pathname } });
+      authMessage('Criando sua conta...');
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName, store_code: storeCode }, emailRedirectTo: window.location.origin + window.location.pathname } });
       if (error) return authMessage(error.message);
       // Supabase evita revelar se um e-mail existe; quando já existe, identities vem vazio.
       // Não informar "conta criada" nesse caso, pois nenhum novo e-mail de confirmação é enviado.
       if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        return authMessage('Este e-mail já possui uma conta. Nenhum novo cadastro foi criado. Volte e entre com o e-mail e a senha dessa conta. Se não lembrar a senha, use “ESQUECI MINHA SENHA”. Depois valide o convite.');
+        return authMessage('Este e-mail já possui uma conta. Entre com seu e-mail e senha. Se não lembrar, use “ESQUECI MINHA SENHA”.');
       }
-      authMessage('Solicitação de cadastro recebida. Se este for um novo cadastro, abra o e-mail de confirmação enviado pelo Supabase/Madero Control. Verifique também Spam e Promoções. Depois confirme o e-mail, entre com sua senha e toque em “2. JÁ TENHO CONTA — VALIDAR CONVITE”.');
+      authMessage('Conta criada! Confirme o e-mail enviado pelo Madero Control. Depois volte, entre com seu e-mail e senha e sua solicitação será encaminhada para aprovação. Verifique Spam e Promoções.');
     }
 
     async function resetPassword() {
@@ -1782,24 +1774,42 @@
       }
     }
 
-    async function acceptInviteFromGate() {
-      if (!sb) return authMessage('Conexao com Supabase indisponivel.');
-      const code = document.getElementById('invite-accept-code').value.trim();
-      const fullName = document.getElementById('gate-actor').value.trim();
-      if (!code || !fullName) return authMessage('Informe seu nome completo e o código do convite.');
-      const { data: sessionData } = await sb.auth.getSession();
-      if (!sessionData?.session?.user) return authMessage('Primeiro entre com seu e-mail e senha. Se ainda não possui conta, crie-a e confirme o e-mail.');
-      authMessage('Validando convite...');
-      const { data, error } = await sb.rpc('mc_accept_invite', { p_code: code, p_full_name: fullName });
-      if (error) return authMessage(error.message);
-      const message = data?.message || (data?.success ? 'Convite aceito. Sua solicitação foi enviada para aprovação.' : 'Não foi possível concluir o convite.');
-      authMessage(message);
-      if (data?.success) document.getElementById('invite-accept-code').value = '';
+    async function showPendingApproval(profile, request) {
+      document.querySelector('#entry-gate .gate-card')?.classList.add('hidden');
+      document.getElementById('pending-approval-panel')?.classList.remove('hidden');
+      const code = request?.store_code || profile?.requested_store_code || '';
+      const name = lookupStore(code)?.name || state.stores?.[code] || '';
+      document.getElementById('pending-approval-store').textContent = code ? `Filial: ${code} — ${name}` : 'Filial: aguardando seleção';
+      document.getElementById('pending-approval-message').textContent = 'Sua solicitação está registrada. Aguarde a aprovação do ADM ou da liderança autorizada desta filial.';
+    }
+
+    async function submitPendingAccessRequest(user, profile) {
+      const { data: requests, error: requestError } = await sb.from('mc_access_requests')
+        .select('id,store_code,status,created_at').eq('user_id', user.id).eq('status', 'pending')
+        .order('created_at', { ascending: false }).limit(1);
+      if (requestError) throw requestError;
+      if (requests?.length) return showPendingApproval(profile, requests[0]);
+      const code = String(profile.requested_store_code || document.getElementById('gate-code').value || '').trim().toUpperCase();
+      if (!code) throw new Error('Selecione sua filial no campo acima e entre novamente para enviar a solicitação.');
+      const { data, error } = await sb.rpc('mc_submit_access_request', {
+        p_full_name: profile.full_name || user.user_metadata?.full_name || '',
+        p_store_code: code, p_requested_role: 'coordenador'
+      });
+      if (error) throw error;
+      if (data?.success === false) throw new Error(data.message || 'Não foi possível enviar a solicitação.');
+      return showPendingApproval({ ...profile, requested_store_code: code }, { store_code: code, status: 'pending' });
+    }
+
+    async function logoutPendingAccess() {
+      if (sb) await sb.auth.signOut();
+      document.getElementById('pending-approval-panel')?.classList.add('hidden');
+      document.querySelector('#entry-gate .gate-card')?.classList.remove('hidden');
+      authMessage('Você saiu da sua conta.');
     }
 
     async function loadAuthorizedProfile(user) {
       const { data: profile, error: profileError } = await sb.from('mc_profiles')
-        .select('id,email,full_name,is_admin,status').eq('id', user.id).maybeSingle();
+        .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', user.id).maybeSingle();
       if (profileError) throw profileError;
       if (!profile || profile.status !== 'active') throw new Error(profile?.status === 'blocked' ? 'Conta bloqueada. Procure o ADM.' : 'Conta ainda pendente. Solicite acesso apos confirmar seu e-mail.');
       const { data: accesses, error: accessError } = await sb.from('mc_user_store_access')
@@ -1817,7 +1827,7 @@
           state = cached ? { ...defaultState(), ...cached, stores: { ...OFFICIAL_STORES, ...(cached.stores || {}) } } : defaultState();
         } catch (_) { state = defaultState(); }
       }
-      const codeInput = document.getElementById('gate-code').value.trim().toUpperCase();
+      const codeInput = (document.getElementById('gate-code').value || accesses?.[0]?.store_code || '').trim().toUpperCase();
       const allowedCodes = profile.is_admin ? null : accesses.map(a => a.store_code);
       let storeQuery = sb.from('stores').select('code,name').order('code');
       if (allowedCodes) storeQuery = storeQuery.in('code', allowedCodes);
@@ -1850,20 +1860,25 @@
     }
 
     async function enterSystem() {
-      if (!sb) return authMessage('Conexao com Supabase indisponivel.');
+      if (!sb) return authMessage('Conexão com Supabase indisponível.');
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
       const password = document.getElementById('gate-password').value;
-      const storeCode = document.getElementById('gate-code').value.trim().toUpperCase();
-      if (!storeCode) {
-        authMessage('Antes de entrar, selecione sua loja na lista acima.');
-        document.getElementById('gate-code').focus();
-        return;
-      }
       if (!email || !password) return authMessage('Informe e-mail e senha.');
       authMessage('Autenticando...');
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) return authMessage(error.message);
       try {
+        const { data: profile, error: profileError } = await sb.from('mc_profiles')
+          .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', data.user.id).maybeSingle();
+        if (profileError) throw profileError;
+        if (!profile) throw new Error('Perfil não encontrado. Procure o ADM.');
+        if (profile.status === 'blocked') throw new Error('Conta bloqueada. Procure o ADM.');
+        if (profile.status !== 'active') {
+          if (profile.requested_store_code) document.getElementById('gate-code').value = profile.requested_store_code;
+          await submitPendingAccessRequest(data.user, profile);
+          authMessage('');
+          return;
+        }
         await loadAuthorizedProfile(data.user);
         authMessage('');
         await pushAudit('LOGIN', 'Login individual realizado');
@@ -1871,13 +1886,9 @@
         setNetBadge('ok', '● Autenticado');
       } catch (e) {
         state.sessionEntered = false;
-        const msg = e.message || 'Acesso nao autorizado.';
-        if (/pendente|solicite acesso/i.test(msg)) {
-          authMessage(msg + '\nSua sessao continua ativa para enviar a solicitacao de acesso.');
-        } else {
-          await sb.auth.signOut();
-          authMessage(msg);
-        }
+        const msg = e.message || 'Acesso não autorizado.';
+        if (/pendente|solicite acesso|selecione sua filial/i.test(msg)) authMessage(msg + '\nSua sessão permanece ativa. Corrija a seleção e entre novamente.');
+        else { await sb.auth.signOut(); authMessage(msg); }
       }
     }
 
@@ -1954,7 +1965,8 @@
       document.getElementById('btn-reset-role-pin').classList.add('hidden');
       document.getElementById('btn-restore-defaults').classList.toggle('hidden', !isAdmin);
       document.getElementById('btn-lock-kpi').classList.toggle('hidden', !canPin);
-      document.getElementById('module-admin')?.classList.toggle('hidden', !isAdmin);
+      const canManageAccess = ['administrativo', 'gestor', 'go'].includes(state.role);
+      document.getElementById('module-admin')?.classList.toggle('hidden', !canManageAccess);
       document.getElementById('cash-value-input').disabled = !cfg.cash;
       document.getElementById('btn-save-cash').disabled = !cfg.cash;
     }
@@ -2565,107 +2577,49 @@
       toast('PINs padrao desativados. As contas sao gerenciadas pelo Supabase Auth.');
     }
 
-    function adminInviteMessage(msg, isError=false) {
-      const el = document.getElementById('admin-invite-result');
-      if (!el) return;
-      el.classList.remove('hidden');
-      el.textContent = msg;
-      el.style.borderColor = isError ? 'var(--red)' : 'var(--green)';
-    }
-
-    async function loadAdminInviteStores() {
-      const select = document.getElementById('admin-invite-store');
-      if (!select) return;
-      select.innerHTML = '<option value="">Carregando lojas...</option>';
-
-      // Usa primeiro a tabela central. Se a leitura falhar ou vier vazia,
-      // mantém o painel funcional com o catálogo já carregado no estado local.
-      let rows = [];
-      let loadWarning = '';
-      if (sb) {
-        const { data, error } = await sb.from('stores').select('code,name').order('code');
-        if (!error && Array.isArray(data)) rows = data;
-        else loadWarning = error?.message || 'A consulta não retornou lojas.';
-      } else {
-        loadWarning = 'Conexão com o Supabase indisponível.';
-      }
-
-      const merged = { ...OFFICIAL_STORES, ...(state.stores || {}) };
-      for (const item of rows) {
-        if (item?.code) merged[String(item.code)] = item.name || merged[String(item.code)] || '';
-      }
-      const entries = Object.entries(merged)
-        .filter(([code]) => /^\d{4}$/.test(String(code)))
-        .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'));
-
-      select.innerHTML = '<option value="">Selecione a loja</option>' + entries
-        .map(([code, name]) => `<option value="${escapeWasteText(code)}">${escapeWasteText(code)} — ${escapeWasteText(name || '')}</option>`)
-        .join('');
-
-      if (!entries.length) {
-        select.innerHTML = '<option value="">Nenhuma loja disponível</option>';
-      }
-      if (loadWarning) {
-        console.warn('Madero Control: não foi possível atualizar o catálogo de lojas; usando catálogo local.', loadWarning);
-      }
-    }
-
-    async function createAdminInvite() {
-      if (!state.sessionEntered || state.role !== 'administrativo') return toast('Somente ADM pode gerar convites.');
-      const email = document.getElementById('admin-invite-email').value.trim().toLowerCase();
-      const role = document.getElementById('admin-invite-role').value;
-      const store = document.getElementById('admin-invite-store').value;
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return adminInviteMessage('Informe um e-mail válido.', true);
-      if (!store) return adminInviteMessage('Selecione uma loja.', true);
-      const btn = document.querySelector('#admin-invites-card button.btn-block');
-      if (btn) btn.disabled = true;
-      const { data, error } = await sb.rpc('mc_admin_create_invite', { p_email: email, p_invited_role: role, p_store_code: store });
-      if (btn) btn.disabled = false;
-      if (error) return adminInviteMessage(error.message, true);
-      const code = data?.invite_code || data?.code || data?.data?.invite_code;
-      if (!code) return adminInviteMessage(data?.message || 'O banco não retornou um código de convite. Verifique o retorno da função.', true);
-      const expires = data?.expires_at ? new Date(data.expires_at).toLocaleString('pt-BR') : '15 minutos após a criação';
-      const result = document.getElementById('admin-invite-result');
-      result.classList.remove('hidden');
-      result.style.borderColor = 'var(--green)';
-      result.innerHTML = `<strong>Convite criado</strong><div class="sub" style="margin:4px 0;">${escapeWasteText(email)} • ${escapeWasteText(role)} • Loja ${escapeWasteText(store)}</div><div style="font-size:20px;font-weight:800;letter-spacing:1px;word-break:break-all;">${escapeWasteText(code)}</div><div class="sub" style="margin:4px 0 8px;">Validade até ${escapeWasteText(expires)}</div><button class="btn btn-sm" onclick="copyInviteCode('${escapeWasteText(code)}')">COPIAR CÓDIGO</button>`;
-      document.getElementById('admin-invite-email').value = '';
-      await loadAdminInvites();
-    }
-
-    async function copyInviteCode(code) {
-      try { await navigator.clipboard.writeText(code); toast('Código copiado.'); }
-      catch (_) { adminInviteMessage('Não foi possível copiar automaticamente. Selecione e copie o código exibido.', true); }
-    }
-
-    async function loadAdminInvites() {
-      const list = document.getElementById('admin-invites-list');
+    async function loadAccessRequests() {
+      const list = document.getElementById('admin-access-requests-list');
       if (!list) return;
-      if (!state.sessionEntered || state.role !== 'administrativo') { list.textContent = 'Acesso restrito ao ADM.'; return; }
-      list.textContent = 'Carregando convites...';
-      const { data, error } = await sb.from('mc_invites').select('id,email,invited_role,store_code,status,expires_at,created_at').order('created_at', { ascending: false }).limit(50);
-      if (error) { list.textContent = `Não foi possível consultar convites: ${error.message}`; return; }
-      if (!data?.length) { list.textContent = 'Nenhum convite encontrado.'; return; }
-      list.innerHTML = data.map(inv => {
-        const expired = inv.status === 'pending' && new Date(inv.expires_at).getTime() <= Date.now();
-        const status = expired ? 'Vencido (pendente no banco)' : inv.status;
-        const canCancel = inv.status === 'pending';
-        return `<div class="audit-item"><div class="row"><strong>${escapeWasteText(inv.email)}</strong><span class="badge ${canCancel && !expired ? 'b-green' : 'b-yellow'}">${escapeWasteText(status)}</span></div><div class="sub">${escapeWasteText(inv.invited_role)} • Loja ${escapeWasteText(inv.store_code || '—')} • Expira: ${new Date(inv.expires_at).toLocaleString('pt-BR')}</div>${canCancel ? `<button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="cancelAdminInvite('${escapeWasteText(inv.id)}')">CANCELAR</button>` : ''}</div>`;
+      if (!state.sessionEntered || !['administrativo', 'gestor', 'go'].includes(state.role)) { list.textContent = 'Acesso restrito à liderança autorizada.'; return; }
+      list.textContent = 'Carregando solicitações...';
+      const { data, error } = await sb.from('mc_access_requests')
+        .select('id,full_name,email,store_code,requested_role,created_at')
+        .eq('status', 'pending').order('created_at', { ascending: true }).limit(100);
+      if (error) { list.textContent = 'Não foi possível carregar as solicitações: ' + error.message; return; }
+      if (!data?.length) { list.innerHTML = '<div class="sub">Nenhuma solicitação pendente para as unidades que você pode administrar.</div>'; return; }
+      list.innerHTML = data.map(req => {
+        const storeName = lookupStore(req.store_code)?.name || state.stores?.[req.store_code] || '';
+        const roleId = `approval-role-${req.id}`;
+        return `<div class="card-soft" style="margin:8px 0;">
+          <div class="row"><strong>${escapeWasteText(req.full_name)}</strong><span class="badge b-yellow">Pendente</span></div>
+          <div class="sub" style="margin-top:4px;">${escapeWasteText(req.email)}<br/>Filial solicitada: <strong>${escapeWasteText(req.store_code)} — ${escapeWasteText(storeName)}</strong><br/>Recebida: ${new Date(req.created_at).toLocaleString('pt-BR')}</div>
+          <label for="${roleId}">Cargo a conceder na aprovação</label>
+          <select id="${roleId}"><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="gestor">Gestor</option><option value="go">G.O.</option></select>
+          <div class="row-wrap" style="margin-top:8px;">
+            <button class="btn btn-sm" onclick="decideAccessRequest('${req.id}','approved')">APROVAR ACESSO</button>
+            <button class="btn btn-danger btn-sm" onclick="decideAccessRequest('${req.id}','rejected')">REJEITAR</button>
+          </div>
+        </div>`;
       }).join('');
     }
 
-    async function cancelAdminInvite(id) {
-      if (!state.sessionEntered || state.role !== 'administrativo') return toast('Somente ADM pode cancelar convites.');
-      if (!confirm('Deseja cancelar este convite?')) return;
-      const { data, error } = await sb.rpc('mc_admin_cancel_invite', { p_invite_id: id });
+    async function decideAccessRequest(requestId, decision) {
+      if (!state.sessionEntered || !['administrativo', 'gestor', 'go'].includes(state.role)) return toast('Você não tem permissão para decidir solicitações.');
+      const role = document.getElementById(`approval-role-${requestId}`)?.value || 'coordenador';
+      const reason = decision === 'rejected' ? (prompt('Informe o motivo da rejeição:') || '').trim() : '';
+      if (decision === 'rejected' && !reason) return toast('Informe o motivo para rejeitar a solicitação.');
+      if (decision === 'approved' && !confirm(`Confirmar aprovação com o cargo ${role}?`)) return;
+      const { data, error } = await sb.rpc('mc_decide_access_request_v3', {
+        p_request_id: requestId, p_decision: decision, p_approved_role: role, p_reason: reason || null
+      });
       if (error) return toast(error.message);
-      if (data?.success === false) return toast(data?.message || 'Não foi possível cancelar.');
-      toast(data?.message || 'Solicitação de cancelamento processada.');
-      await loadAdminInvites();
+      if (data?.success === false) return toast(data.message || 'Não foi possível processar a solicitação.');
+      toast(decision === 'approved' ? 'Acesso aprovado e liberado.' : 'Solicitação rejeitada.');
+      await loadAccessRequests();
     }
 
     function renderAdminPanel() {
-      if (state.role === 'administrativo') { loadAdminInviteStores(); loadAdminInvites(); }
+      if (['administrativo', 'gestor', 'go'].includes(state.role)) loadAccessRequests();
       const today = todayLocalIso();
       const cashToday = Object.entries(state.cashClose || {}).filter(([k]) => k.endsWith(`:${today}`)).reduce((a, [, v]) => a + (Number(v?.value) || 0), 0);
       document.getElementById('admin-summary-grid').innerHTML = `<div class="stat-box"><div class="stat-val" style="color:var(--green-light);">${money(cashToday)}</div><div class="sub">Caixa hoje</div></div><div class="stat-box"><div class="stat-val">${state.batches.length}</div><div class="sub">Lotes ativos</div></div><div class="stat-box"><div class="stat-val">${(state.inventoryLogs || []).length}</div><div class="sub">Inventários</div></div>`;
