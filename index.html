@@ -2218,7 +2218,7 @@
         item.lot === lot && item.exp === exp
       );
       if (duplicate) return toast('Esta etiqueta já está na lista de conferência.');
-      pendingLabelQueue.push({ prod, sku, lot, exp, mfg, qty, unit, price });
+      pendingLabelQueue.push({ prod, sku, lot, exp, mfg, qty, unit, price, sector: document.getElementById('rec-sector').value });
       renderLabelGrouping();
       ['rec-sku','rec-prod','rec-lot','rec-qty','rec-price','rec-exp','rec-mfg'].forEach(id => {
         const el = document.getElementById(id); if (el) el.value = '';
@@ -2245,7 +2245,7 @@
         const batchId = 'b_' + crypto.randomUUID();
         state.batches.push({
           id: batchId, store: state.storeCode, sku, prod: item.prod, lot: item.lot,
-          sector: document.getElementById('rec-sector').value, exp: item.exp, mfg: item.mfg,
+          sector: item.sector, exp: item.exp, mfg: item.mfg,
           qty: item.qty, qtyReceived: item.qty, unit: item.unit, price: item.price, createdAt: now
         });
         state.movements.push({
