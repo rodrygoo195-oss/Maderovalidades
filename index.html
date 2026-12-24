@@ -746,7 +746,14 @@
               <p id="labelScannerStatus" class="sub" style="margin-top:10px;" aria-live="polite">A câmera está pronta para enquadrar a etiqueta.</p>
             </div>
           </div>
-          <div id="labelAiAgents" class="sub" style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(15,23,42,.45);" aria-live="polite">4 IAs especializadas: leitura visual, conferência independente, análise de estoque e validade/FEFO.</div>
+          <div id="labelAiAgents" class="sub" style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(15,23,42,.45);" aria-live="polite">PaddleOCR, identificação assistida por IA local e comparação com o catálogo oficial da unidade. Nenhum dado é salvo automaticamente.</div>
+          <div id="labelGroupingPanel" class="card-soft" style="margin-top:10px;">
+            <strong>Conferência e agrupamento de etiquetas</strong>
+            <div class="sub" style="margin:5px 0 8px;">Adicione cada etiqueta revisada. O sistema soma somente o mesmo produto e unidade; cada lote e suas datas permanecem separados.</div>
+            <button type="button" class="btn btn-ghost btn-block" onclick="queueCurrentLabel()">Adicionar etiqueta revisada ao agrupamento</button>
+            <div id="labelGroupPreview" class="sub" style="margin-top:8px;" aria-live="polite">Nenhuma etiqueta adicionada.</div>
+            <button type="button" id="btnConfirmLabelQueue" class="btn btn-block hidden" style="margin-top:8px;" onclick="confirmLabelQueue()">Confirmar e registrar lotes separados</button>
+          </div>
         </div>
 
         <label for="rec-sku">Código do produto / SKU</label>
@@ -2165,6 +2172,96 @@
       return Math.round((new Date(`${dateStr}T00:00:00`) - now) / 86400000);
     }
 
+    function renderLabelGrouping() {
+      const preview = document.getElementById('labelGroupPreview');
+      const confirmButton = document.getElementById('btnConfirmLabelQueue');
+      if (!preview || !confirmButton) return;
+      if (!pendingLabelQueue.length) {
+        preview.textContent = 'Nenhuma etiqueta adicionada.';
+        confirmButton.classList.add('hidden');
+        return;
+      }
+      const groups = new Map();
+      pendingLabelQueue.forEach(item => {
+        const key = (item.sku || normalizeProductName(item.prod)) + '|' + item.unit.toLowerCase();
+        const group = groups.get(key) || { prod: item.prod, unit: item.unit, qty: 0, lots: [] };
+        group.qty += item.qty;
+        group.lots.push(item);
+        groups.set(key, group);
+      });
+      preview.textContent = [...groups.values()].map(group =>
+        group.prod + ': ' + fmtNum(group.qty) + ' ' + group.unit + ' total (' + group.lots.length +
+        ' lote(s): ' + group.lots.map(lot => lot.lot || 'sem lote').join(', ') + ')'
+      ).join('\\n');
+      confirmButton.textContent = 'Confirmar e registrar ' + pendingLabelQueue.length + ' lote(s) separados';
+      confirmButton.classList.remove('hidden');
+    }
+
+    function queueCurrentLabel() {
+      if (!roleCfg().batches) return toast('Seu perfil não pode registrar recebimentos.');
+      const prod = document.getElementById('rec-prod').value.trim();
+      const sku = normSku(document.getElementById('rec-sku').value);
+      const lot = document.getElementById('rec-lot').value.trim();
+      const exp = document.getElementById('rec-exp').value;
+      const mfg = document.getElementById('rec-mfg')?.value || '';
+      const qty = Number(document.getElementById('rec-qty').value);
+      const unit = document.getElementById('rec-unit').value;
+      const price = Number(document.getElementById('rec-price').value) || 0;
+      if (!prod || !lot || !exp || !Number.isFinite(qty) || qty <= 0) {
+        return toast('Confira produto, lote, validade e quantidade antes de adicionar.');
+      }
+      if (!isValidIsoDate(exp) || (mfg && (!isValidIsoDate(mfg) || mfg > exp))) {
+        return toast('Confira as datas de fabricação e validade.');
+      }
+      const duplicate = pendingLabelQueue.some(item =>
+        item.sku === sku && normalizeProductName(item.prod) === normalizeProductName(prod) &&
+        item.lot === lot && item.exp === exp
+      );
+      if (duplicate) return toast('Esta etiqueta já está na lista de conferência.');
+      pendingLabelQueue.push({ prod, sku, lot, exp, mfg, qty, unit, price });
+      renderLabelGrouping();
+      ['rec-sku','rec-prod','rec-lot','rec-qty','rec-price','rec-exp','rec-mfg'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = '';
+      });
+      toast('Etiqueta adicionada à conferência. Nada foi registrado ainda.');
+    }
+
+    function confirmLabelQueue() {
+      if (!roleCfg().batches) return toast('Sem permissão para registrar recebimentos.');
+      if (!pendingLabelQueue.length) return;
+      const invalid = pendingLabelQueue.some(item =>
+        !item.prod || !item.lot || !isValidIsoDate(item.exp) ||
+        (item.mfg && (!isValidIsoDate(item.mfg) || item.mfg > item.exp)) ||
+        !Number.isFinite(item.qty) || item.qty <= 0
+      );
+      if (invalid) return toast('Há etiqueta com dados inválidos. Revise a lista antes de registrar.');
+      const totalLots = pendingLabelQueue.length;
+      const totalQty = pendingLabelQueue.reduce((sum, item) => sum + item.qty, 0);
+      if (!confirm('Confirmar o registro de ' + totalLots + ' lotes? Quantidade total para conferência: ' +
+        fmtNum(totalQty) + '. Os lotes e suas datas serão gravados separadamente.')) return;
+      const now = new Date().toISOString();
+      pendingLabelQueue.forEach(item => {
+        const sku = item.sku || ('SKU-' + item.prod.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase());
+        const batchId = 'b_' + crypto.randomUUID();
+        state.batches.push({
+          id: batchId, store: state.storeCode, sku, prod: item.prod, lot: item.lot,
+          sector: document.getElementById('rec-sector').value, exp: item.exp, mfg: item.mfg,
+          qty: item.qty, qtyReceived: item.qty, unit: item.unit, price: item.price, createdAt: now
+        });
+        state.movements.push({
+          id: 'm_' + crypto.randomUUID(), type: 'ENTRADA', store: state.storeCode,
+          sku, prod: item.prod, lot: item.lot, qty: item.qty, unit: item.unit,
+          price: item.price, unitCost: item.price, value: Math.round(item.qty * item.price * 100) / 100, ts: now
+        });
+        pushAudit('LOTE', 'Recebido: ' + sku + ' • ' + item.prod + ' (' + item.qty + ' ' + item.unit + ')');
+      });
+      saveState();
+      pendingLabelQueue = [];
+      renderLabelGrouping();
+      toast(totalLots + ' lote(s) registrado(s) separadamente.');
+      showTab('home'); renderAll();
+    }
+
     function addBatch() {
       if (!roleCfg().batches) return toast('Sem permissão.');
       const prod = document.getElementById('rec-prod').value.trim();
@@ -2851,6 +2948,8 @@
         }
       } finally { button.disabled = false; }
     }
+    let pendingLabelQueue = [];
+
     async function scanLabelPhoto(event) {
       const file = event.target.files?.[0];
       const st = document.getElementById('ocrStatus');
@@ -2864,9 +2963,8 @@
       btn.disabled = true; st.textContent = 'Preparando imagem e executando leitura OCR assistida...';
       try {
         const variants = await makeLabelImageVariants(file);
-        const existing_products = (state.batches || []).slice(0, 60).map(b => ({ product: b.prod || b.product || '', lot: b.lot || '', expiry_date: b.exp || b.expiry_date || '' }));
-        st.textContent = 'Imagem pronta. A IA está lendo a etiqueta; isso pode levar alguns segundos...';
-        const { data, error } = await sb.functions.invoke('read-label', { body: { ...variants, store_code: state.storeCode, existing_products } });
+        st.textContent = 'Imagem pronta. O PaddleOCR está lendo a etiqueta e comparando com o catálogo oficial da unidade...';
+        const { data, error } = await sb.functions.invoke('read-label', { body: { ...variants, store_code: state.storeCode } });
         if (error) throw new Error(error.message || 'Não foi possível acessar a IA.');
         if (data?.error) throw new Error(data.error);
         const filled = [];
@@ -2880,6 +2978,19 @@
         setIfSafe('rec-lot', data.lot, data.lot_confidence, 'lote', 0.72);
         setIfSafe('rec-mfg', data.manufacture_date, data.manufacture_confidence, 'fabricação', 0.85);
         setIfSafe('rec-exp', data.expiry_date, data.expiry_confidence, 'validade', 0.90);
+        if (data.product_match && ['matched_exact','matched_ai'].includes(data.product_match.status)) {
+          const skuInput = document.getElementById('rec-sku');
+          if (skuInput && !skuInput.value.trim() && data.product_match.sku) skuInput.value = data.product_match.sku;
+        }
+        if (data.quantity !== null && data.quantity !== undefined && Number.isFinite(Number(data.quantity))) {
+          const quantityInput = document.getElementById('rec-qty');
+          if (quantityInput && !quantityInput.value.trim()) quantityInput.value = String(data.quantity);
+        }
+        if (data.unit) {
+          const unitSelect = document.getElementById('rec-unit');
+          const option = [...(unitSelect?.options || [])].find(item => item.value.toLowerCase() === String(data.unit).toLowerCase());
+          if (option && unitSelect && !unitSelect.dataset.userChanged) unitSelect.value = option.value;
+        }
         const confidence = Math.round((Number(data?.confidence) || 0) * 100);
         const agentBox = document.getElementById('labelAiAgents');
         if (agentBox) {
@@ -2890,7 +3001,9 @@
           agentBox.textContent = [
             'Leitura OCR: concluída.',
             `Conferência dos campos: ${conflicts.length ? conflicts.join('; ') : 'nenhum conflito detectado pelo OCR'}.`,
-            `Conferência de estoque: ${stock.stock_note || 'não foi possível avaliar o catálogo enviado'}`,
+            `Catálogo oficial da unidade: ${data.product_match?.status || 'não avaliado'} (${data.product_match?.method || 'sem método'}).`,
+            `Produto reconhecido: ${data.product_match?.matched_product || 'exige conferência manual'}.`,
+            `Conferência de estoque: ${stock.stock_note || 'catálogo da unidade indisponível'}`,
             `Risco de duplicidade: ${stock.duplicate_risk || 'não avaliado'}.`,
             `Validade: ${expiry.expiry_note || 'data ainda não confirmada'}`,
             `Urgência: ${expiry.urgency || 'aguardando confirmação'}${daysRemaining === null || !Number.isFinite(daysRemaining) ? '' : ` (${daysRemaining} dias)`}.`,
