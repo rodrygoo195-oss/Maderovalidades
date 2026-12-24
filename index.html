@@ -2830,7 +2830,7 @@
       populateGateStores();
       if (sb) { const { data: gateStores } = await sb.from('stores').select('code,name').order('code'); if (gateStores) populateGateStores(gateStores); }
       const restoreStoreCode = state.sessionEntered ? String(state.storeCode || '').trim().toUpperCase() : '';
-      const recoveryFromUrl = /(?:^|[&#])type=recovery(?:&|$)/.test(window.location.hash);
+      const recoveryFromUrl = /(?:^|[&#])type=recovery(?:&|$)/.test(window.location.hash) || new URLSearchParams(window.location.search).has('code');
       state.sessionEntered = false; // A sessão só será restaurada após validação no Supabase.
       syncGate(); applyRbac();
       if (recoveryFromUrl) showPasswordRecovery();
