@@ -194,7 +194,7 @@ assert.ok(html.includes('value: Math.round(totalValue * 100) / 100'), 'Receiving
 assert.ok(html.includes("costSource:matchedProduct ? 'historico_recebimento' : 'informado_manual'"));
 assert.match(html, /id="waste-sku"/);
 assert.match(html, /id="waste-cost-hint"/);
-assert.match(html, /Valor total do lote \\(R\\$\\)/);
+assert.match(html, /Valor total do lote \(R\$\)/);
 assert.match(html, /Custo médio ponderado do produto/);
 // Label workflow: server-side catalog matching and explicit human-confirmed, lot-safe grouping.
 assert.ok(!html.includes("existing_products }"), 'Browser must not submit a trusted catalog to the OCR gateway');
