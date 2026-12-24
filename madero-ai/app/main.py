@@ -11,6 +11,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .label_reader import PaddleOCREngine, analyse_image, decode_image
+from .product_matcher import identify_product
 
 app = FastAPI(title="Madero AI", version="0.1.0", docs_url=None, redoc_url=None)
 
@@ -71,6 +72,24 @@ def read_label(
         if payload.enhanced_image_base64:
             decode_image(payload.enhanced_image_base64, payload.mime_type)
         result = analyse_image(payload.image_base64, payload.mime_type, get_engine(), payload.enhanced_image_base64, payload.existing_products)
+        product_match = identify_product(
+            result.get("product"),
+            result.get("product_code"),
+            result.get("raw_text", ""),
+            payload.existing_products,
+        )
+        result["product_match"] = product_match
+        if product_match.get("status") in {"matched_exact", "matched_ai"}:
+            result["product"] = product_match["matched_product"]
+            result["product_code"] = product_match.get("sku") or result.get("product_code")
+            result["product_confidence"] = max(
+                float(result.get("product_confidence") or 0),
+                float(product_match.get("confidence") or 0),
+            )
+        result["receipt_grouping"] = {
+            "policy": "group_by_product_and_exact_unit_preserving_each_lot",
+            "automatic_write": False,
+        }
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
