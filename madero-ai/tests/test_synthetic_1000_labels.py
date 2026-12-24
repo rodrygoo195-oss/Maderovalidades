@@ -16,6 +16,9 @@ class SyntheticTwoThousandLabelTests(unittest.TestCase):
                 result = extract_fields(case["lines"])
                 self.assertEqual(result["lot"], case["expected_lot"])
                 self.assertEqual(result["product"], case["expected_product"])
+                self.assertEqual(result["quantity"], 1.0)
+                self.assertEqual(result["unit"], "CX")
+                self.assertEqual(result["product_code"], str(10000000000000 + int(case["id"].split("-")[1]) - 1))
                 self.assertTrue(result["requires_human_confirmation"])
                 if case["expected_status"] == "parsed":
                     self.assertEqual(result["expiry_date"], case["expected_expiry"])
