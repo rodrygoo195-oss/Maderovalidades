@@ -46,6 +46,8 @@ assert.equal(manifest.scope, '/Maderovalidades/');
 assert.equal(manifest.orientation, 'any', 'PWA must support portrait and landscape');
 assert.ok(html.includes('name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"'));
 assert.match(html, /padding:max\(28px, env\(safe-area-inset-top\)\)/, 'Mobile navigation must stay below the Android/iOS status bar');
+assert.match(html, /\.reference-sidebar\{position:sticky;top:0;height:auto;min-height:48px;padding:max\(28px, env\(safe-area-inset-top\)\) 8px 5px\}/, 'Final mobile navigation override must preserve the status-bar inset');
+
 assert.match(html, /top:calc\(52px \+ max\(28px, env\(safe-area-inset-top\)\)\)/, 'Sticky header must account for the safe-area-aware navigation height');
 assert.match(html, /notation: 'compact'/, 'Sales chart values must use compact currency labels on narrow screens');
 assert.match(html, /title="\$\{escapeWasteText\(fullValue\)\}"/, 'Compact chart labels must retain the exact amount as a tooltip');
@@ -60,7 +62,7 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
-assert.match(sw, /madero-control-v33/);
+assert.match(sw, /madero-control-v34/);
 assert.match(html, /id="tab-home"/);
 assert.match(html, /class="reference-sidebar"/);
 assert.match(html, /class="reference-kpis"/);
