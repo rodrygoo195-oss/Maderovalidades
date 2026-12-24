@@ -22,6 +22,7 @@ LOT_PATTERN = re.compile(r"\b(?:LOTE|LOT)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9./_-]{2,})
 DATE_LABEL_PATTERN = re.compile(r"\b(?:VALIDADE|VENC(?:IMENTO)?|VAL\.?|EXP(?:IRY|\.)?)\b", re.I)
 MFG_LABEL_PATTERN = re.compile(r"\b(?:FABRICA(?:C|Ç)(?:A|Ã)O|FAB\.?|MFG|PRODU(?:C|Ç)(?:A|Ã)O)\b", re.I)
 NOISE_PATTERN = re.compile(r"\b(?:MADERO|FORN|COD|QTDE|SEMANA|VALIDADE|VENCIMENTO|FABRICA|FAB|MFG|LOTE|LOT|PESO|PESO LIQ|CNPJ|SIF|ANVISA|CONSERVAR|TEMPERATURA|INGREDIENTES|RECEBIMENTO|APONT|DATA|DT)\b", re.I)
+METADATA_LINE_PATTERN = re.compile(r"^\s*(?:UN(?:ID(?:ADE)?)?|QTDE|QUANT(?:IDADE)?|COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN|SEMANA|DT\s+(?:RECEBIMENTO|APONT(?:AMENTO)?|FABRICA(?:C|Ç)(?:A|Ã)O)|DATA\s+(?:RECEBIMENTO|APONT(?:AMENTO)?))\s*[:#.-]", re.I)
 
 
 class OCREngine(Protocol):
@@ -172,6 +173,8 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
         if len(line.text) >= 4
         and not DATE_PATTERN.search(line.text)
         and not NOISE_PATTERN.search(line.text)
+        # Exclude metadata by prefix; keep real product suffixes such as UN, KG, CX and BD.
+        and not METADATA_LINE_PATTERN.search(line.text)
         and not re.fullmatch(r"[\W\d_]+", line.text)
     ]
     product = product_candidates[0].text[:120] if product_candidates else None
