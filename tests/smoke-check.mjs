@@ -15,7 +15,7 @@ assert.match(html, /CRIAR MINHA CONTA/);
 assert.match(html, /AGUARDANDO APROVAÇÃO/);
 assert.match(html, /mc_submit_access_request/);
 assert.match(html, /mc_decide_access_request_v3/);
-assert.match(html, /function checkPendingApproval\\(\\)/);
+assert.match(html, /function checkPendingApproval\(\)/);
 assert.doesNotMatch(html, /invite-accept-code|mc_accept_invite|mc_admin_create_invite|GERAR CONVITE/);
 assert.match(html, /Aguardando autenticação/);
 assert.doesNotMatch(html, /Cambuí \(0223\)|João Silva • Gerente/);
