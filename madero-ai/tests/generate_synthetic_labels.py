@@ -32,7 +32,6 @@ def build_cases(count: int = 1000, seed: int = 20261224) -> list[dict]:
         manufacture = expiry - timedelta(days=rng.randint(5, 90))
         lot = f"QA{index:06d}{rng.choice('ABCDEFGHJKLMNPQRSTUVWXYZ')}"
         lines = [
-            {"text": "QA-SIMULADA - NAO USAR EM ESTOQUE", "confidence": 0.99},
             {"text": f"LOTE: {lot}", "confidence": rng.uniform(0.80, 0.99)},
             {"text": f"DATA FABRICACAO: {manufacture:%d/%m/%Y}", "confidence": 0.98},
             {"text": f"VALIDADE: {expiry:%d/%m/%Y}", "confidence": rng.uniform(0.80, 0.99)},
@@ -41,6 +40,7 @@ def build_cases(count: int = 1000, seed: int = 20261224) -> list[dict]:
             {"text": f"COD.: {10000000000000 + index}", "confidence": 0.98},
             {"text": product, "confidence": rng.uniform(0.80, 0.99)},
             {"text": f"DT RECEBIMENTO: {manufacture:%d/%m/%Y}", "confidence": 0.98},
+            {"text": "QA-SIMULADA - NAO USAR EM ESTOQUE", "confidence": 0.99},
         ]
         # 10% contain a second conflicting expiry candidate; safe result is null.
         conflict = index % 10 == 0
