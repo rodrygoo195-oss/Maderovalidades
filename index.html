@@ -1712,7 +1712,7 @@
       authMessage('Verificando se este e-mail possui convite ativo...');
       // O trigger no banco bloqueia a criação de qualquer usuário sem convite
       // pendente para o mesmo e-mail. O código é consumido/validado após login.
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin + window.location.pathname } });
       if (error) return authMessage(error.message);
       // Supabase evita revelar se um e-mail existe; quando já existe, identities vem vazio.
       // Não informar "conta criada" nesse caso, pois nenhum novo e-mail de confirmação é enviado.
@@ -1726,7 +1726,7 @@
       if (!sb) return authMessage('Conexao com Supabase indisponivel.');
       const email = document.getElementById('gate-email').value.trim().toLowerCase();
       if (!email) return authMessage('Informe seu e-mail para receber o link de redefinicao.');
-      const { error } = await sb.auth.resetPasswordForEmail(email);
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
       authMessage(error ? error.message : 'Se o e-mail estiver cadastrado, voce recebera as instrucoes de redefinicao.');
     }
 
