@@ -133,7 +133,12 @@ def identify_product(
 
     model = local_ai_model or os.getenv("MADERO_LOCAL_AI_MODEL", "qwen2.5:1.5b")
     endpoint = local_ai_url if local_ai_url is not None else os.getenv("MADERO_LOCAL_AI_URL", "")
-    ai_pick = _ollama_pick(raw_text, rows, endpoint, model)
+    ai_candidates = sorted(
+        rows,
+        key=lambda row: SequenceMatcher(None, name, normalize(row["product"])).ratio(),
+        reverse=True,
+    )[:80]
+    ai_pick = _ollama_pick(raw_text, ai_candidates, endpoint, model)
     if ai_pick:
         row = ai_pick["candidate"]
         return {"status": "matched_ai", "matched_product": row["product"], "sku": row["sku"],
