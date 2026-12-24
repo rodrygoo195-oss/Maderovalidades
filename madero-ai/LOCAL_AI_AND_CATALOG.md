@@ -39,3 +39,11 @@ O banco atual ainda não possui uma tabela mestre dedicada de produtos. Se os m�
 4. Testar produtos iguais em KG e CX: não podem ser somados juntos.
 5. Testar dois lotes do mesmo produto/unidade: resumo soma quantidades, mas cada lote e suas datas são gravados separadamente somente após confirmação.
 6. Validar Android/câmera e fluxo de confirmação no dispositivo.
+
+## Custo unitário médio por produto
+
+No recebimento, o campo financeiro representa o **valor total pago pelo lote**, não o custo unitário. O sistema calcula o custo unitário daquela compra dividindo o total pela quantidade recebida. Exemplo: R$ 80,00 / 20 unidades = R$ 4,00 por unidade.
+
+O cadastro de custo do produto usa **média ponderada** por SKU e unidade: soma dos valores totais das entradas dividida pela soma das quantidades recebidas. Unidades diferentes (por exemplo, KG e UN) permanecem em cadastros de custo separados; não há conversão implícita. Cada entrada mantém seu valor total, quantidade e custo unitário históricos. O desperdício consulta o custo médio atualizado do produto na unidade ativa.
+
+Dados antigos sem quantidade ou valor total confiável não entram na média; se não houver entradas suficientes, o custo exige conferência manual. A planilha mata 21.12.xlsx não será importada até confirmar a semântica das colunas de quantidade e custo.
