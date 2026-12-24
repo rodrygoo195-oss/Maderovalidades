@@ -746,7 +746,7 @@
               <p id="labelScannerStatus" class="sub" style="margin-top:10px;" aria-live="polite">A câmera está pronta para enquadrar a etiqueta.</p>
             </div>
           </div>
-          <div id="labelAiAgents" class="sub" style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(15,23,42,.45);" aria-live="polite">PaddleOCR, identificação assistida por IA local e comparação com o catálogo oficial da unidade. Nenhum dado é salvo automaticamente.</div>
+          <div id="labelAiAgents" class="sub" style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(15,23,42,.45);" aria-live="polite">PaddleOCR, identificação assistida por IA local e comparação com o cadastro sincronizado da unidade. Nenhum dado é salvo automaticamente.</div>
           <div id="labelGroupingPanel" class="card-soft" style="margin-top:10px;">
             <strong>Conferência e agrupamento de etiquetas</strong>
             <div class="sub" style="margin:5px 0 8px;">Adicione cada etiqueta revisada. O sistema soma somente o mesmo produto e unidade; cada lote e suas datas permanecem separados.</div>
@@ -3001,7 +3001,7 @@
           agentBox.textContent = [
             'Leitura OCR: concluída.',
             `Conferência dos campos: ${conflicts.length ? conflicts.join('; ') : 'nenhum conflito detectado pelo OCR'}.`,
-            `Catálogo oficial da unidade: ${data.product_match?.status || 'não avaliado'} (${data.product_match?.method || 'sem método'}).`,
+            `Cadastro sincronizado da unidade: ${data.product_match?.status || 'não avaliado'} (${data.product_match?.method || 'sem método'}).`,
             `Produto reconhecido: ${data.product_match?.matched_product || 'exige conferência manual'}.`,
             `Conferência de estoque: ${stock.stock_note || 'catálogo da unidade indisponível'}`,
             `Risco de duplicidade: ${stock.duplicate_risk || 'não avaliado'}.`,
