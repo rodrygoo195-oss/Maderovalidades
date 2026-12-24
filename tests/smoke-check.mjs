@@ -24,6 +24,16 @@ assert.match(html, /actor: '', role: ''/);
 assert.match(html, /Acesso individual\. O cargo e as lojas serão carregados das permissões aprovadas no Supabase/);
 assert.match(html, /state\.sessionEntered = false; \/\/ A sessão só será restaurada após validação no Supabase\./);
 assert.match(html, /restoreStoreCode && lookupStore\(restoreStoreCode\)/);
+assert.match(html, /function lookupStore\(code\)/, 'Official store lookup must exist before gate selection and session restoration');
+assert.match(html, /const merged = \{ \.\.\.OFFICIAL_STORES, \.\.\.\(state\.stores \|\| \{\}\)/, 'Gate store options must retain the official catalog during remote loading');
+const lookupStart = html.indexOf('function lookupStore(code)');
+const lookupEnd = html.indexOf('function defaultState()', lookupStart);
+assert.ok(lookupStart >= 0 && lookupEnd > lookupStart, 'Store lookup helper must be isolated and testable');
+const lookupContext = { OFFICIAL_STORES: { '0223': 'Cambuí' }, state: { stores: { '0016': 'Chapecó' } } };
+vm.runInNewContext(html.slice(lookupStart, lookupEnd) + '\\nthis.lookupStore = lookupStore;', lookupContext);
+assert.deepEqual(JSON.parse(JSON.stringify(lookupContext.lookupStore('0223'))), { code: '0223', name: 'Cambuí' });
+assert.deepEqual(JSON.parse(JSON.stringify(lookupContext.lookupStore('16'))), { code: '0016', name: 'Chapecó' });
+
 assert.match(html, /id="password-recovery-panel"/);
 assert.match(html, /function completePasswordRecovery\(\)/);
 assert.match(html, /sb\.auth\.updateUser\(\{ password \}\)/);
@@ -35,6 +45,11 @@ assert.equal(manifest.start_url, '/Maderovalidades/');
 assert.equal(manifest.scope, '/Maderovalidades/');
 assert.equal(manifest.orientation, 'any', 'PWA must support portrait and landscape');
 assert.ok(html.includes('name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"'));
+assert.match(html, /padding:max\(28px, env\(safe-area-inset-top\)\)/, 'Mobile navigation must stay below the Android/iOS status bar');
+assert.match(html, /top:calc\(52px \+ max\(28px, env\(safe-area-inset-top\)\)\)/, 'Sticky header must account for the safe-area-aware navigation height');
+assert.match(html, /notation: 'compact'/, 'Sales chart values must use compact currency labels on narrow screens');
+assert.match(html, /title="\\$\{escapeWasteText\(fullValue\)\}"/, 'Compact chart labels must retain the exact amount as a tooltip');
+
 assert.ok(!html.includes('user-scalable=no') && !html.includes('maximum-scale=1.0'));
 assert.ok(html.includes('@media (min-width: 761px) and (max-width: 900px)'));
 assert.ok(html.includes('.reference-sidebar {'));
@@ -45,7 +60,7 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
-assert.match(sw, /madero-control-v31/);
+assert.match(sw, /madero-control-v32/);
 assert.match(html, /id="tab-home"/);
 assert.match(html, /class="reference-sidebar"/);
 assert.match(html, /class="reference-kpis"/);
