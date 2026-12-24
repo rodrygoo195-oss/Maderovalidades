@@ -200,7 +200,7 @@ assert.match(html, /Custo médio ponderado do produto/);
 assert.ok(!html.includes("existing_products }"), 'Browser must not submit a trusted catalog to the OCR gateway');
 assert.match(html, /function queueCurrentLabel\(\)/);
 assert.match(html, /function confirmLabelQueue\(\)/);
-assert.match(html, /pendingLabelQueue\.push\(\{ prod, sku, lot, exp, mfg, qty, unit, price, sector:/);
+assert.match(html, /pendingLabelQueue\.push\(\{ prod, sku, lot, exp, mfg, qty, unit, totalValue, unitCost, sector:/);
 assert.match(html, /Os lotes e suas datas serão gravados separadamente/);
 assert.match(html, /Confirmar e registrar/);
 assert.match(html, /data\.product_match/);
