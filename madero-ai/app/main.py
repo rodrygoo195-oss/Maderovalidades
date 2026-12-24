@@ -21,7 +21,7 @@ class ReadLabelRequest(BaseModel):
     enhanced_image_base64: str | None = Field(default=None, max_length=17_000_000)
     mime_type: str = Field(default="image/jpeg")
     store_code: str = Field(min_length=1, max_length=12)
-    existing_products: list[dict[str, str]] = Field(default_factory=list, max_length=150)
+    existing_products: list[dict[str, str]] = Field(default_factory=list, max_length=500)
 
 
 @lru_cache(maxsize=1)
