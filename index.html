@@ -447,7 +447,7 @@
   
     /* AJUSTE MOBILE COMPACTO — preserva a identidade da referência aprovada */
     @media(max-width:760px){
-      .reference-sidebar{position:sticky;top:0;height:48px;padding:5px 8px}
+      .reference-sidebar{position:sticky;top:0;height:auto;min-height:48px;padding:max(28px, env(safe-area-inset-top)) 8px 5px}
       .sidebar-menu{gap:6px}
       .sidebar-link{min-height:36px;padding:0 9px;font-size:10px}
       .topbar{position:relative;top:auto;z-index:10;padding:7px 11px;min-height:46px}
