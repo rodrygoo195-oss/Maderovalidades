@@ -1,4 +1,4 @@
-"""Generate 1,000 deterministic, synthetic OCR label cases for QA.
+"""Generate 2,000 deterministic, synthetic OCR label cases for QA.
 
 All records are fictitious and marked QA-SIMULADA. They are not supplier labels
 and must never be imported into operational stock.
@@ -22,7 +22,7 @@ PRODUCTS = [
 ]
 
 
-def build_cases(count: int = 1000, seed: int = 20261224) -> list[dict]:
+def build_cases(count: int = 2000, seed: int = 20261224) -> list[dict]:
     rng = random.Random(seed)
     start = date(2027, 1, 1)
     cases = []
@@ -70,6 +70,6 @@ if __name__ == "__main__":
     output = Path(__file__).with_name("fixtures")
     output.mkdir(exist_ok=True)
     cases = build_cases()
-    target = output / "synthetic_labels_1000.jsonl"
+    target = output / "synthetic_labels_2000.jsonl"
     target.write_text("".join(json.dumps(case, ensure_ascii=False) + "\n" for case in cases), encoding="utf-8")
     print(f"{len(cases)} etiquetas sintéticas QA gravadas em {target}")
