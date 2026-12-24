@@ -1887,7 +1887,7 @@
       } catch (e) {
         state.sessionEntered = false;
         const msg = e.message || 'Acesso não autorizado.';
-        if (/pendente|solicite acesso|selecione sua filial/i.test(msg)) authMessage(msg + '\nSua sessão permanece ativa. Corrija a seleção e entre novamente.');
+        if (/pendente|solicite acesso|selecione sua (loja|filial)/i.test(msg)) authMessage(msg + '\nSua sessão permanece ativa. Corrija a seleção e entre novamente.');
         else { await sb.auth.signOut(); authMessage(msg); }
       }
     }
@@ -2817,8 +2817,23 @@
             document.getElementById('gate-code').value = restoreStoreCode;
             onGateCodeInput();
           }
-          try { await loadAuthorizedProfile(data.session.user); syncGate(); applyRbac(); renderAll(); showTab('home'); }
-          catch (_) { await sb.auth.signOut(); state.sessionEntered = false; syncGate(); }
+          try {
+            const user = data.session.user;
+            const { data: profile, error: profileError } = await sb.from('mc_profiles')
+              .select('id,email,full_name,is_admin,status,requested_store_code').eq('id', user.id).maybeSingle();
+            if (profileError) throw profileError;
+            if (!profile || profile.status === 'blocked') throw new Error('Conta sem autorização ativa. Procure o ADM.');
+            if (profile.status !== 'active') {
+              if (profile.requested_store_code) document.getElementById('gate-code').value = profile.requested_store_code;
+              await submitPendingAccessRequest(user, profile);
+            } else {
+              await loadAuthorizedProfile(user);
+              syncGate(); applyRbac(); renderAll(); showTab('home');
+            }
+          } catch (restoreError) {
+            state.sessionEntered = false;
+            authMessage(restoreError?.message || 'Não foi possível restaurar o acesso.');
+          }
         }
       }
     })();
