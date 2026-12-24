@@ -24,6 +24,10 @@ class RealMaderoLabelFixtureTests(unittest.TestCase):
         self.assertEqual(result["lot"], "151226-1T")
         self.assertEqual(result["expiry_date"], "2027-11-24")
         self.assertEqual(result["product"], "ALFACE AMERICANA 5 KG - CX")
+        self.assertEqual(result["quantity"], 1.0)
+        self.assertEqual(result["unit"], "CX")
+        self.assertEqual(result["product_code"], "10602138000400")
+        self.assertEqual(result["supplier"], "ANTONIO")
         self.assertNotEqual(result["expiry_date"], "2026-12-15")
 
     def test_brioche_label_does_not_use_manufacture_date_as_expiry(self):
@@ -42,6 +46,9 @@ class RealMaderoLabelFixtureTests(unittest.TestCase):
         self.assertEqual(result["expiry_date"], "2027-03-16")
         self.assertEqual(result["manufacture_date"], "2026-11-16")
         self.assertEqual(result["product"], "PAO BRIOCHE CORTADO 75 UN - CX")
+        self.assertEqual(result["quantity"], 1.0)
+        self.assertEqual(result["unit"], "CX")
+        self.assertEqual(result["product_code"], "10401240008600")
 
     def test_two_expiry_candidates_are_rejected_instead_of_guessed(self):
         result = extract_fields([
