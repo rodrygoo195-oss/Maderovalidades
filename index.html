@@ -1965,6 +1965,20 @@
       onGateCodeInput();
     }
 
+    // Resolve o nome oficial da unidade pelo código, tolerando diferenças de zeros à esquerda
+    // entre o catálogo local e o cadastro central do Supabase.
+    function lookupStore(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) return null;
+      const catalog = { ...OFFICIAL_STORES, ...(state.stores || {}) };
+      if (catalog[code]) return { code, name: catalog[code] };
+      const normalizeCode = value => String(value || '').trim().toUpperCase().replace(/^0+(?=\\d)/, '');
+      const match = Object.entries(catalog).find(([key, name]) =>
+        normalizeCode(key) === normalizeCode(code) && String(name || '').trim()
+      );
+      return match ? { code, name: match[1] } : null;
+    }
+
     function onGateCodeInput() {
       const hit = lookupStore(document.getElementById('gate-code').value);
       const nameInp = document.getElementById('gate-name');
