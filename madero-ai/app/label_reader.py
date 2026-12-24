@@ -186,14 +186,14 @@ def extract_fields(raw_lines: list[dict[str, Any]]) -> dict[str, Any]:
         unique = list(dict.fromkeys(values))
         return unique[0] if len(unique) == 1 else None
 
-    quantity_raw = unique_label_value(re.compile(r"\b(?:QTDE|QUANT(?:IDADE)?)\\s*[:#]?\\s*(\\d+(?:[.,]\\d+)?)", re.I))
+    quantity_raw = unique_label_value(re.compile(r"\b(?:QTDE|QUANT(?:IDADE)?)\s*[:#]?\s*(\d+(?:[.,]\d+)?)", re.I))
     try:
         quantity = float(quantity_raw.replace(",", ".")) if quantity_raw else None
     except ValueError:
         quantity = None
-    unit = unique_label_value(re.compile(r"^\\s*UN(?:ID(?:ADE)?)?\\s*[:#.-]\\s*([A-Z]{1,5})\\b", re.I))
-    product_code = unique_label_value(re.compile(r"\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\\s*[:#.-]?\\s*(\\d{6,20})\\b", re.I))
-    supplier = unique_label_value(re.compile(r"^\\s*FORN(?:ECEDOR)?\\s*[:#.-]\\s*(.+?)\\s*$", re.I))
+    unit = unique_label_value(re.compile(r"^\s*UN(?:ID(?:ADE)?)?\s*[:#.-]\s*([A-Z]{1,5})\b", re.I))
+    product_code = unique_label_value(re.compile(r"\b(?:COD(?:IGO)?|CÓD(?:IGO)?|EAN|GTIN)\s*[:#.-]?\s*(\d{6,20})\b", re.I))
+    supplier = unique_label_value(re.compile(r"^\s*FORN(?:ECEDOR)?\s*[:#.-]\s*(.+?)\s*$", re.I))
 
     warnings: list[str] = []
     invalid_expiry_year = False
