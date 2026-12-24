@@ -2830,21 +2830,29 @@
       populateGateStores();
       if (sb) { const { data: gateStores } = await sb.from('stores').select('code,name').order('code'); if (gateStores) populateGateStores(gateStores); }
       const restoreStoreCode = state.sessionEntered ? String(state.storeCode || '').trim().toUpperCase() : '';
-      const recoveryFromUrl = /(?:^|[&#])type=recovery(?:&|$)/.test(window.location.hash) || new URLSearchParams(window.location.search).has('code');
+      const recoveryFromHash = /(?:^|[&#])type=recovery(?:&|$)/.test(window.location.hash);
+      const authCode = new URLSearchParams(window.location.search).get('code');
+      let passwordRecoveryMode = recoveryFromHash;
       state.sessionEntered = false; // A sessão só será restaurada após validação no Supabase.
       syncGate(); applyRbac();
-      if (recoveryFromUrl) showPasswordRecovery();
+      if (passwordRecoveryMode) showPasswordRecovery();
       if (sb) {
-        // Register before getSession so PASSWORD_RECOVERY is not missed on deep-link return.
+        // Register before exchanging a PKCE code so PASSWORD_RECOVERY is never missed.
         sb.auth.onAuthStateChange(async (event, session) => {
           if (event === 'PASSWORD_RECOVERY') {
+            passwordRecoveryMode = true;
             showPasswordRecovery();
             return;
           }
           if (event === 'SIGNED_OUT' || !session) { state.sessionEntered = false; syncGate(); }
         });
+        if (authCode) {
+          const { error: exchangeError } = await sb.auth.exchangeCodeForSession(authCode);
+          if (exchangeError) authMessage('Não foi possível validar o link. Solicite uma nova redefinição de senha.');
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
         const { data } = await sb.auth.getSession();
-        if (data?.session?.user && !recoveryFromUrl) {
+        if (data?.session?.user && !passwordRecoveryMode) {
           if (restoreStoreCode && lookupStore(restoreStoreCode)) {
             document.getElementById('gate-code').value = restoreStoreCode;
             onGateCodeInput();

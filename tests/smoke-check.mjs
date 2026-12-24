@@ -22,7 +22,8 @@ assert.match(html, /id="password-recovery-panel"/);
 assert.match(html, /function completePasswordRecovery\(\)/);
 assert.match(html, /sb\.auth\.updateUser\(\{ password \}\)/);
 assert.match(html, /event === 'PASSWORD_RECOVERY'/);
-assert.match(html, /new URLSearchParams\(window\.location\.search\)\.has\('code'\)/);
+assert.match(html, /sb\.auth\.exchangeCodeForSession\(authCode\)/);
+assert.match(html, /let passwordRecoveryMode = recoveryFromHash/);
 
 assert.equal(manifest.start_url, '/Maderovalidades/');
 assert.equal(manifest.scope, '/Maderovalidades/');
