@@ -1,4 +1,4 @@
-"""1,000 deterministic synthetic label regression tests; never writes stock."""
+"""2,000 deterministic synthetic label regression tests; never writes stock."""
 import unittest
 
 from app.label_reader import extract_fields
@@ -6,9 +6,9 @@ from generate_synthetic_labels import build_cases
 
 
 class SyntheticThousandLabelTests(unittest.TestCase):
-    def test_all_one_thousand_synthetic_labels(self):
+    def test_all_two_thousand_synthetic_labels(self):
         cases = build_cases()
-        self.assertEqual(len(cases), 1000)
+        self.assertEqual(len(cases), 4000)
         parsed = 0
         manual_review = 0
         for case in cases:
@@ -24,7 +24,7 @@ class SyntheticThousandLabelTests(unittest.TestCase):
                     self.assertIsNone(result["expiry_date"])
                     self.assertIn("Validade não identificada", result["notes"])
                     manual_review += 1
-        self.assertEqual(parsed, 800)
+        self.assertEqual(parsed, 1600)
         self.assertEqual(manual_review, 200)
 
 
