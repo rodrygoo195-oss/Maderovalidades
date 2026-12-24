@@ -1,4 +1,4 @@
-const CACHE_NAME = 'madero-control-v33';
+const CACHE_NAME = 'madero-control-v34';
 
 const ASSETS_TO_CACHE = [
   '/Maderovalidades/',
