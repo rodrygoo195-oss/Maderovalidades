@@ -1519,7 +1519,7 @@
     function productCatalogRows() {
       const store = state.storeCode;
       const records = [...(state.batches || []).filter(x => x.store === store),
-        ...(state.movements || []).filter(x => x.store === store && (x.type === 'ENTRADA' || Number(x.unitCost) > 0))];
+        ...(state.movements || []).filter(x => x.store === store && (x.type === 'ENTRADA' || (x.type === 'DESCARTE' && ['lote_recebido','historico_recebimento'].includes(x.costSource))))];
       const byKey = new Map();
       records.forEach(item => {
         const sku = normSku(item.sku || item.productCode || '');
