@@ -1778,7 +1778,7 @@
       document.querySelector('#entry-gate .gate-card')?.classList.add('hidden');
       document.getElementById('pending-approval-panel')?.classList.remove('hidden');
       const code = request?.store_code || profile?.requested_store_code || '';
-      const name = lookupStore(code)?.name || state.stores?.[code] || '';
+      const name = document.getElementById('gate-name')?.value || lookupStore(code)?.name || state.stores?.[code] || '';
       document.getElementById('pending-approval-store').textContent = code ? `Filial: ${code} — ${name}` : 'Filial: aguardando seleção';
       document.getElementById('pending-approval-message').textContent = 'Sua solicitação está registrada. Aguarde a aprovação do ADM ou da liderança autorizada desta filial.';
     }
@@ -1874,7 +1874,7 @@
         if (!profile) throw new Error('Perfil não encontrado. Procure o ADM.');
         if (profile.status === 'blocked') throw new Error('Conta bloqueada. Procure o ADM.');
         if (profile.status !== 'active') {
-          if (profile.requested_store_code) document.getElementById('gate-code').value = profile.requested_store_code;
+          if (profile.requested_store_code) { document.getElementById('gate-code').value = profile.requested_store_code; onGateCodeInput(); }
           await submitPendingAccessRequest(data.user, profile);
           authMessage('');
           return;
@@ -2824,7 +2824,7 @@
             if (profileError) throw profileError;
             if (!profile || profile.status === 'blocked') throw new Error('Conta sem autorização ativa. Procure o ADM.');
             if (profile.status !== 'active') {
-              if (profile.requested_store_code) document.getElementById('gate-code').value = profile.requested_store_code;
+              if (profile.requested_store_code) { document.getElementById('gate-code').value = profile.requested_store_code; onGateCodeInput(); }
               await submitPendingAccessRequest(user, profile);
             } else {
               await loadAuthorizedProfile(user);
