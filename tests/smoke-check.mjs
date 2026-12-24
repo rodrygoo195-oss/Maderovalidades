@@ -30,7 +30,7 @@ const lookupStart = html.indexOf('function lookupStore(code)');
 const lookupEnd = html.indexOf('function defaultState()', lookupStart);
 assert.ok(lookupStart >= 0 && lookupEnd > lookupStart, 'Store lookup helper must be isolated and testable');
 const lookupContext = { OFFICIAL_STORES: { '0223': 'Cambuí' }, state: { stores: { '0016': 'Chapecó' } } };
-vm.runInNewContext(html.slice(lookupStart, lookupEnd) + '\\nthis.lookupStore = lookupStore;', lookupContext);
+vm.runInNewContext(html.slice(lookupStart, lookupEnd) + '\nthis.lookupStore = lookupStore;', lookupContext);
 assert.deepEqual(JSON.parse(JSON.stringify(lookupContext.lookupStore('0223'))), { code: '0223', name: 'Cambuí' });
 assert.deepEqual(JSON.parse(JSON.stringify(lookupContext.lookupStore('16'))), { code: '0016', name: 'Chapecó' });
 
