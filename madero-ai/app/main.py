@@ -1,6 +1,7 @@
 """Private HTTP API for Madero AI."""
 from __future__ import annotations
 
+import logging
 import os
 from time import perf_counter
 from functools import lru_cache
@@ -27,11 +28,30 @@ def get_engine() -> PaddleOCREngine:
     return PaddleOCREngine()
 
 
+def preload_ocr_engine() -> None:
+    """Warm PaddleOCR before the first user request to avoid first-scan latency."""
+    enabled = os.getenv("MADERO_AI_PRELOAD_OCR", "true").strip().lower() not in {"0", "false", "no", "off"}
+    if not enabled or not os.getenv("MADERO_AI_API_KEY"):
+        return
+    try:
+        get_engine()
+        logging.getLogger(__name__).info("PaddleOCR model preloaded and ready")
+    except Exception:
+        # Keep the API available; a later request can retry model initialization.
+        logging.getLogger(__name__).exception("OCR preload failed; initialization will retry on first scan")
+
+
+@app.on_event("startup")
+def _warm_ocr_on_startup() -> None:
+    preload_ocr_engine()
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     configured = bool(os.getenv("MADERO_AI_API_KEY"))
     return {"status": "ok", "service": "madero-ai", "version": app.version,
-            "api_key_configured": configured, "ocr_engine": "paddleocr-3.8.0"}
+            "api_key_configured": configured, "ocr_engine": "paddleocr-3.8.0",
+            "ocr_engine_ready": get_engine.cache_info().currsize > 0}
 
 
 @app.post("/v1/read-label")

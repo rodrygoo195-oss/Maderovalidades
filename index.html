@@ -293,7 +293,7 @@
     #btnCaptureLabel{min-height:48px;touch-action:manipulation;}
 
     /* REFERÊNCIA APROVADA — layout estrutural desktop + mobile */
-    .reference-sidebar{position:fixed;z-index:30;left:0;top:0;bottom:0;width:258px;padding:24px 16px 18px;background:linear-gradient(180deg,#080808,#14120e);border-right:1px solid rgba(201,154,59,.42);display:flex;flex-direction:column}
+    .reference-sidebar{position:fixed;z-index:30;left:0;top:0;bottom:0;width:258px;padding:max(28px, env(safe-area-inset-top)) 16px 18px;background:linear-gradient(180deg,#080808,#14120e);border-right:1px solid rgba(201,154,59,.42);display:flex;flex-direction:column}
     .sidebar-brand{padding:6px 10px 30px;text-align:center;display:flex;flex-direction:column;line-height:1}
     .sidebar-brand span{font-family:Georgia,serif;font-size:34px;letter-spacing:-1.5px;color:#f7f4ee}
     .sidebar-brand strong{font-size:21px;letter-spacing:5px;color:#d6a443;margin-top:6px}
@@ -356,7 +356,7 @@
     @media(max-width:760px){
       .reference-sidebar{
         display:flex;position:sticky;top:0;left:auto;right:auto;bottom:auto;
-        z-index:40;width:100%;height:auto;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
+        z-index:40;width:100%;height:auto;padding:max(28px, env(safe-area-inset-top)) 10px 8px;
         border-right:0;border-bottom:1px solid rgba(201,154,59,.42);
         background:rgba(8,8,8,.98);overflow:hidden
       }
@@ -366,7 +366,7 @@
       .sidebar-link{flex:0 0 auto;min-height:44px;padding:0 12px;gap:7px;font-size:11px;white-space:nowrap;touch-action:manipulation}
       .sidebar-link span{width:auto;font-size:15px}
       .sidebar-signature,.sidebar-version{display:none}
-      .topbar{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:35;padding:12px 14px}
+      .topbar{position:sticky;top:calc(52px + max(28px, env(safe-area-inset-top)));z-index:35;padding:12px 14px}
       .container{padding-top:14px}
       .bottom-nav{display:none!important}
       body{padding-bottom:env(safe-area-inset-bottom)}
@@ -374,7 +374,6 @@
     @media(max-width:420px){
       .sidebar-link{min-height:44px;padding:0 10px;font-size:10px}
       .sidebar-link span{font-size:14px}
-      .topbar{top:54px}
     }
 
 
@@ -434,7 +433,7 @@
 
       .analytics-bars{display:flex;align-items:stretch;gap:10px;min-height:190px;padding:12px 2px 0;border-bottom:1px solid rgba(214,164,67,.2)}
     .analytics-day{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px}
-    .analytics-value{font-size:10px;color:#d8c18e;white-space:nowrap;min-height:14px}
+    .analytics-value{font-size:clamp(7px,2vw,10px);color:#d8c18e;white-space:normal;text-align:center;line-height:1.15;width:100%;min-height:22px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
     .analytics-track{height:132px;width:min(30px,75%);display:flex;align-items:flex-end;background:#ffffff0a;border-radius:5px 5px 0 0;overflow:hidden}
     .analytics-track span{display:block;width:100%;background:linear-gradient(180deg,#e6bd66,#9d7029);border-radius:5px 5px 0 0}
     .analytics-day small{font-size:10px;color:#aaa397}
@@ -448,7 +447,7 @@
   
     /* AJUSTE MOBILE COMPACTO — preserva a identidade da referência aprovada */
     @media(max-width:760px){
-      .reference-sidebar{position:sticky;top:0;height:48px;padding:5px 8px}
+      .reference-sidebar{position:sticky;top:0;height:auto;min-height:48px;padding:max(28px, env(safe-area-inset-top)) 8px 5px}
       .sidebar-menu{gap:6px}
       .sidebar-link{min-height:36px;padding:0 9px;font-size:10px}
       .topbar{position:relative;top:auto;z-index:10;padding:7px 11px;min-height:46px}
@@ -513,7 +512,7 @@
     @media (min-width: 761px) and (max-width: 900px) {
       .reference-sidebar {
         position: sticky; top: 0; left: auto; right: auto; bottom: auto;
-        z-index: 40; width: 100%; height: auto; padding: 10px 14px;
+        z-index: 40; width: 100%; height: auto; padding: max(28px, env(safe-area-inset-top)) 14px 10px;
         border-right: 0; border-bottom: 1px solid rgba(201,154,59,.42);
         background: rgba(8,8,8,.98); overflow: hidden;
       }
@@ -1462,6 +1461,16 @@
     let expandedSkus = {};
     let sb = null;
 
+    // Resolve o nome oficial mesmo quando o catálogo remoto ainda não terminou de carregar.
+    // O código da filial é normalizado para preservar zeros à esquerda (ex.: 0223).
+    function lookupStore(code) {
+      const raw = String(code ?? '').trim().toUpperCase();
+      if (!raw) return null;
+      const normalized = /^\d+$/.test(raw) ? raw.padStart(4, '0') : raw;
+      const name = OFFICIAL_STORES[normalized] || state?.stores?.[normalized] || state?.stores?.[raw];
+      return name ? { code: normalized, name: String(name) } : null;
+    }
+
     try {
       if (window.supabase && typeof window.supabase.createClient === 'function') {
         sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -1955,7 +1964,7 @@
         onGateCodeInput();
         return;
       }
-      const merged = Object.fromEntries(registeredRows.map(x => [String(x.code), x.name]));
+      const merged = { ...OFFICIAL_STORES, ...(state.stores || {}), ...Object.fromEntries(registeredRows.map(x => [String(x.code).trim().padStart(4, '0'), x.name])) };
       state.stores = { ...state.stores, ...merged };
       const current = select.value;
       select.innerHTML = '<option value="">Selecione a loja...</option>' + Object.entries(merged)
@@ -2420,7 +2429,8 @@
         const days = Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(6-i));return d;});
         const daily = days.map(d=>{const key=`${state.storeCode}:${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;return {label:['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.getDay()],value:Number(state.cashClose?.[key]?.value)||0};});
         const maxSales=Math.max(1,...daily.map(x=>x.value));
-        salesChart.innerHTML=daily.map(x=>`<div class="analytics-day"><div class="analytics-value">${x.value?money(x.value):'—'}</div><div class="analytics-track"><span style="height:${x.value?Math.max(4,x.value/maxSales*100):0}%"></span></div><small>${x.label}</small></div>`).join('');
+        const compactMoney = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1 });
+        salesChart.innerHTML=daily.map(x=>{const fullValue=x.value?money(x.value):'Sem venda registrada';return `<div class="analytics-day"><div class="analytics-value" title="${escapeWasteText(fullValue)}" aria-label="${escapeWasteText(fullValue)}">${x.value?compactMoney.format(x.value):'—'}</div><div class="analytics-track"><span style="height:${x.value?Math.max(4,x.value/maxSales*100):0}%"></span></div><small>${x.label}</small></div>`;}).join('');
         const totalSales=daily.reduce((sum,x)=>sum+x.value,0);
         const totalEl=document.getElementById('ref-sales-total');if(totalEl)totalEl.textContent=`Total registrado nos últimos 7 dias: ${money(totalSales)}`;
         set('ref-sales',money(Object.entries(state.cashClose||{}).filter(([k])=>k.startsWith(`${state.storeCode}:${month}`)).reduce((sum,[,v])=>sum+(Number(v?.value)||0),0)));
@@ -2785,7 +2795,7 @@
             if (el && !el.value.trim()) { el.value = value; filled.push(label); }
           }
         };
-        setIfSafe('rec-prod', data.product, data.product_confidence, 'produto', 0.72);
+        setIfSafe('rec-prod', data.product, data.product_confidence, 'produto', 0.65);
         setIfSafe('rec-lot', data.lot, data.lot_confidence, 'lote', 0.72);
         setIfSafe('rec-mfg', data.manufacture_date, data.manufacture_confidence, 'fabricação', 0.85);
         setIfSafe('rec-exp', data.expiry_date, data.expiry_confidence, 'validade', 0.90);

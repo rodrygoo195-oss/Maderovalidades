@@ -11,8 +11,10 @@ from app.label_reader import analyse_image, decode_image, extract_fields
 class SequenceEngine:
     def __init__(self, results):
         self.results = iter(results)
+        self.calls = 0
 
     def read(self, image):
+        self.calls += 1
         return next(self.results)
 
 
@@ -60,6 +62,40 @@ class LabelReaderTests(unittest.TestCase):
         ])
         self.assertIsNone(result["expiry_date"])
         self.assertIsNone(result["manufacture_date"])
+
+    def test_confident_enhanced_label_uses_one_ocr_pass(self):
+        image = Image.new("RGB", (640, 480), "white")
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG")
+        encoded = base64.b64encode(buffer.getvalue()).decode()
+        lines = [
+            {"text": "HAMBURGUER ARTESANAL", "confidence": 0.99},
+            {"text": "LOTE ABC123", "confidence": 0.98},
+            {"text": "VALIDADE 25/12/2027", "confidence": 0.99},
+        ]
+        engine = SequenceEngine([lines])
+        result = analyse_image(encoded, "image/jpeg", engine, encoded)
+        self.assertEqual(engine.calls, 1)
+        self.assertEqual(result["image_variants_compared"], 1)
+        self.assertEqual(result["product"], "HAMBURGUER ARTESANAL")
+        self.assertEqual(result["expiry_date"], "2027-12-25")
+
+    def test_original_fallback_recovers_product_with_backend_confidence_cap(self):
+        image = Image.new("RGB", (640, 480), "white")
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG")
+        encoded = base64.b64encode(buffer.getvalue()).decode()
+        enhanced = [{"text": "VALIDADE 25/12/2027", "confidence": 0.99}]
+        original = [
+            {"text": "HAMBURGUER ARTESANAL", "confidence": 0.99},
+            {"text": "VALIDADE 25/12/2027", "confidence": 0.99},
+        ]
+        engine = SequenceEngine([enhanced, original])
+        result = analyse_image(encoded, "image/jpeg", engine, encoded)
+        self.assertEqual(engine.calls, 2)
+        self.assertEqual(result["product"], "HAMBURGUER ARTESANAL")
+        self.assertEqual(result["product_confidence"], 0.70)
+        self.assertEqual(result["image_variants_compared"], 2)
 
     def test_two_image_variants_agree_on_expiry(self):
         image = Image.new("RGB", (640, 480), "white")

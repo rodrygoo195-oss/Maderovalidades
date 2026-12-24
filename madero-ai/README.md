@@ -1,6 +1,6 @@
 # Madero AI — foundation (0.1)
 
-Madero AI is a separately deployed, private inference service plus a Supabase-hosted read-only operational tools gateway. The Android/PWA client must never receive model credentials. The OCR service still requires a separately provisioned HTTPS host and real-label pilot before production use.
+Madero AI is a separately deployed private inference service plus a Supabase-hosted, authenticated operational tools gateway. The OCR service runs on Railway and is reached only through the authenticated Supabase `read-label` proxy. The Android/PWA client never receives model credentials; real-label use remains subject to an authorized pilot and human confirmation.
 
 ## Current behavior
 
@@ -9,7 +9,8 @@ Madero AI is a separately deployed, private inference service plus a Supabase-ho
 - Duplicate lookup reads only `public.batches` rows for the authenticated user's authorized store; RLS enforces the same store scope.
 - `waste.summarize` reads the authenticated unit's canonical `mc_operational_state` `movements` snapshot under RLS and aggregates only `DESCARTE` records; it never accepts caller-invented totals.
 - No tool writes or changes operational data. Unknown intents and invalid parameters are rejected.
-- The OCR service remains a separate PaddleOCR 3.8.0 service and has not yet been hosted or connected to the Android/PWA client.
+- The OCR service is hosted separately on Railway with PaddleOCR 3.8.0; the Supabase `read-label` proxy remains the authenticated gateway.
+- PaddleOCR is preloaded at service startup by default (`MADERO_AI_PRELOAD_OCR=false` disables this); clear enhanced images use one OCR pass and the original image is analyzed only as a fallback when product/expiry data is missing or uncertain.
 
 ## Invoke the Supabase tools gateway
 
