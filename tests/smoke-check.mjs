@@ -65,7 +65,7 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
-assert.match(sw, /madero-control-v37/);
+assert.match(sw, /madero-control-v38/);
 assert.ok(html.includes('function wasteProductCost(prod, unit)'), 'Waste entry must resolve unit cost from the independent product catalog');
 assert.ok(html.includes('function syncWasteProductCost()'), 'Waste product selection must trigger automatic cost lookup');
 const productStart = html.indexOf('function wasteProductKey');
