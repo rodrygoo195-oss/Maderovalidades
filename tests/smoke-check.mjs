@@ -33,6 +33,11 @@ assert.match(html, /state\.sessionEntered = false; \/\/ A sessão só será rest
 assert.match(html, /restoreStoreCode && lookupStore\(restoreStoreCode\)/);
 assert.match(html, /function lookupStore\(code\)/, 'Official store lookup must exist before gate selection and session restoration');
 assert.match(html, /const merged = \{ \.\.\.OFFICIAL_STORES, \.\.\.\(state\.stores \|\| \{\}\)/, 'Gate store options must retain the official catalog during remote loading');
+const officialStoresBlock = html.match(/const OFFICIAL_STORES = \\{([\\s\\S]*?)\\n    \\};/);
+assert.ok(officialStoresBlock, 'Official store catalog must exist');
+const officialStoreCodes = [...officialStoresBlock[1].matchAll(/^\\s*'([^']+)'\\s*:/gm)].map(match => match[1]);
+assert.equal(officialStoreCodes.length, 295, 'All 295 official stores must remain in the catalog');
+assert.equal(new Set(officialStoreCodes).size, 295, 'Official store codes must remain unique');
 const lookupStart = html.indexOf('function lookupStore(code)');
 const lookupEnd = html.indexOf('function defaultState()', lookupStart);
 assert.ok(lookupStart >= 0 && lookupEnd > lookupStart, 'Store lookup helper must be isolated and testable');
@@ -112,7 +117,7 @@ assert.ok(html.includes('wasteProductKey(p.name) === key'), 'Waste cost lookup m
 assert.ok(html.includes('oninput="syncWasteProductCost()"'), 'Typing a product must update its unit cost');
 assert.ok(html.includes('const resolvedCost = matchedCost.unitCost;'), 'Waste save must use only the matched catalog cost');
 assert.ok(html.includes('Number.isFinite(resolvedCost) || resolvedCost < 0'), 'Waste save must validate the resolved catalog cost');
-assert.ok(html.includes('if (!matchedCost) return toast(\'Produto sem custo cadastrado'), 'Waste registration must not silently accept a cost unrelated to the product catalog');
+assert.ok(html.includes(\"if (!matchedCost || wasteProductKey(matchedCost.product) !== wasteProductKey(typedProduct)) return toast('Pesquise e selecione um produto válido do cadastro desta unidade.')\"), 'Waste registration must require an exact product match from the current store catalog');
 assert.ok(workflow.includes('android.permission.CAMERA'), 'Generated Android APK must declare camera permission');
 assert.ok(html.includes('Permissão da câmera negada'), 'Camera permission errors must explain Android settings recovery');
 assert.match(html, /id="tab-home"/);
