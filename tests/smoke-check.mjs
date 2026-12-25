@@ -65,7 +65,14 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
-assert.match(sw, /madero-control-v35/);
+assert.match(sw, /madero-control-v36/);
+assert.match(html, /function wasteProductCost\\(prod, unit\\)/, 'Waste entry must resolve unit cost from the current store product batches');
+assert.match(html, /function syncWasteProductCost\\(\\)/, 'Waste product selection must trigger automatic cost lookup');
+assert.match(html, /qtyReceived \\?\\? b\\.qty/, 'Weighted average must use original received quantities');
+assert.match(html, /oninput="syncWasteProductCost\\(\\)"/, 'Typing a product must update its unit cost');
+assert.match(html, /const resolvedCost = matchedCost \\? matchedCost\\.unitCost : cost/, 'Waste save must use the resolved catalog cost');
+assert.match(workflow, /android\\.permission\\.CAMERA/, 'Generated Android APK must declare camera permission');
+assert.match(html, /Permissão da câmera negada/, 'Camera permission errors must explain Android settings recovery');
 assert.match(html, /id="tab-home"/);
 assert.match(html, /class="reference-sidebar"/);
 assert.match(html, /class="reference-kpis"/);
