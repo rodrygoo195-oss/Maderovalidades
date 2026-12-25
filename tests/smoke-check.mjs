@@ -7,6 +7,7 @@ const read = (name) => fs.readFileSync(new URL(name, root), 'utf8');
 const html = read('index.html');
 const manifest = JSON.parse(read('manifest.json'));
 const sw = read('sw.js');
+const goReadOnlyMigration = read('supabase/migrations/20261225173023_restrict_access_approval_to_admin_and_manager.sql');
 const workflow = read('.github/workflows/build-apk.yml');
 
 assert.match(html, /<select id="gate-code"[^>]*>\s*<option value="">Selecione a loja/);
@@ -15,6 +16,9 @@ assert.match(html, /CRIAR MINHA CONTA/);
 assert.match(html, /AGUARDANDO APROVAÇÃO/);
 assert.match(html, /mc_submit_access_request/);
 assert.match(html, /mc_decide_access_request_v3/);
+assert.match(html, /if \(\['administrativo', 'gestor'\]\.includes\(state\.role\)\) loadAccessRequests\(\);/);
+assert.doesNotMatch(html, /if \(\['administrativo', 'gestor', 'go'\]\.includes\(state\.role\)\) loadAccessRequests\(\);/);
+assert.match(goReadOnlyMigration, /mc_has_active_store_role\(v_store_code, ARRAY\['gestor'\]::text\[\]\)/, 'Only an ADM or active GESTOR may decide access requests; G.O. remains read-only.');
 assert.match(html, /function checkPendingApproval\(\)/);
 assert.doesNotMatch(html, /invite-accept-code|mc_accept_invite|mc_admin_create_invite|GERAR CONVITE/);
 assert.match(html, /Aguardando autenticação/);
