@@ -77,7 +77,7 @@ const productContext = {
   escapeWasteText: value => String(value ?? ''),
   Date, Map, Number, String, Math
 };
-vm.runInNewContext(html.slice(productStart, productEnd) + '\nthis.productFns = { updateProductCatalogFromPurchase, wasteProductCost, productCatalogKey };', productContext);
+vm.runInNewContext(html.slice(productStart, productEnd) + '\nthis.productFns = { updateProductCatalogFromPurchase, wasteProductCost, resolveProductCatalogEntry, productCatalogKey };', productContext);
 productContext.productFns.updateProductCatalogFromPurchase({store:'0223',prod:'Leite Integral',unit:'L',qty:10,qtyReceived:10,price:5});
 productContext.productFns.updateProductCatalogFromPurchase({store:'0223',prod:'Leite Integral',unit:'L',qty:10,qtyReceived:10,price:7});
 assert.equal(productContext.productFns.wasteProductCost('Leite Integral','L').unitCost, 6,
@@ -93,6 +93,11 @@ assert.equal(productContext.productFns.wasteProductCost('leite','L'), null,
   'Waste lookup must not guess when multiple product names match');
 assert.equal(productContext.productFns.wasteProductCost('Leite Integral','kg'), null,
   'Waste lookup must respect the product unit');
+
+assert.equal(productContext.productFns.resolveProductCatalogEntry('leite','un').unit, 'L',
+  'Name lookup must resolve the catalog entry and its unit even when the waste form starts with another unit');
+assert.equal(productContext.productFns.wasteProductCost('LEITE INTEGRAL','L').unitCost, 6,
+  'Product lookup must be case-insensitive and independent of lot selection');
 
 assert.ok(html.includes('function updateProductCatalogFromPurchase(batch)'), 'Purchases must update the independent product catalog');
 assert.ok(html.includes('out.batches = { batches: state.batches.filter(x => x.store === code), products: (state.productCatalog || []).filter(x => x.store === code) };'), 'Product catalog must sync centrally with the batches module');
