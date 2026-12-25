@@ -86,8 +86,11 @@ assert.equal(productContext.productFns.wasteProductCost('Leite Integral','L').pr
 productContext.state.batches = [];
 assert.equal(productContext.productFns.wasteProductCost('Leite Integral','L').unitCost, 6,
   'Waste lookup must work without consulting or selecting a lot');
+assert.equal(productContext.productFns.wasteProductCost('leite','L').unitCost, 6,
+  'A unique partial product-name match must resolve from the product catalog');
+productContext.state.productCatalog.push({store:'0223',name:'Leite Desnatado',unit:'L',unitCost:4,totalQty:1,totalValue:4});
 assert.equal(productContext.productFns.wasteProductCost('leite','L'), null,
-  'Waste lookup must not guess a different product from a partial name');
+  'Waste lookup must not guess when multiple product names match');
 assert.equal(productContext.productFns.wasteProductCost('Leite Integral','kg'), null,
   'Waste lookup must respect the product unit');
 
