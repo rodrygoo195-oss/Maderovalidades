@@ -2751,7 +2751,7 @@
     async function loadAccessRequests() {
       const list = document.getElementById('admin-access-requests-list');
       if (!list) return;
-      if (!state.sessionEntered || !['administrativo', 'gestor', 'go'].includes(state.role)) { list.textContent = 'Acesso restrito à liderança autorizada.'; return; }
+      if (!state.sessionEntered || !['administrativo', 'gestor'].includes(state.role)) { list.textContent = 'Acesso restrito à liderança autorizada.'; return; }
       list.textContent = 'Carregando solicitações...';
       const { data, error } = await sb.from('mc_access_requests')
         .select('id,full_name,email,store_code,requested_role,created_at')
@@ -2775,7 +2775,7 @@
     }
 
     async function decideAccessRequest(requestId, decision) {
-      if (!state.sessionEntered || !['administrativo', 'gestor', 'go'].includes(state.role)) return toast('Você não tem permissão para decidir solicitações.');
+      if (!state.sessionEntered || !['administrativo', 'gestor'].includes(state.role)) return toast('Você não tem permissão para decidir solicitações.');
       const role = document.getElementById(`approval-role-${requestId}`)?.value || 'coordenador';
       const reason = decision === 'rejected' ? (prompt('Informe o motivo da rejeição:') || '').trim() : '';
       if (decision === 'rejected' && !reason) return toast('Informe o motivo para rejeitar a solicitação.');
@@ -2790,7 +2790,10 @@
     }
 
     function renderAdminPanel() {
-      if (['administrativo', 'gestor'].includes(state.role)) loadAccessRequests();
+      const canManageAccessRequests = ['administrativo', 'gestor'].includes(state.role);
+      const accessRequestsCard = document.getElementById('admin-access-requests-card');
+      if (accessRequestsCard) accessRequestsCard.classList.toggle('hidden', !canManageAccessRequests);
+      if (canManageAccessRequests) loadAccessRequests();
       const today = todayLocalIso();
       const cashToday = Object.entries(state.cashClose || {}).filter(([k]) => k.endsWith(`:${today}`)).reduce((a, [, v]) => a + (Number(v?.value) || 0), 0);
       document.getElementById('admin-summary-grid').innerHTML = `<div class="stat-box"><div class="stat-val" style="color:var(--green-light);">${money(cashToday)}</div><div class="sub">Caixa hoje</div></div><div class="stat-box"><div class="stat-val">${state.batches.length}</div><div class="sub">Lotes ativos</div></div><div class="stat-box"><div class="stat-val">${(state.inventoryLogs || []).length}</div><div class="sub">Inventários</div></div>`;
