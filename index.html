@@ -2780,7 +2780,8 @@
         await video.play();
         status.textContent = 'Câmera pronta. Enquadre somente a etiqueta e toque em Ler etiqueta.';
       } catch (err) {
-        status.textContent = 'Não foi possível abrir a câmera (' + (err.message || 'permissão não concedida') + '). Use Escolher foto da etiqueta.';
+        const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError' || /permission denied|notallowed/i.test(err?.message || '');
+        status.textContent = denied ? 'Permissão da câmera negada. Autorize a câmera nas configurações do Android para Madero Control e tente novamente. Se preferir, use Escolher foto da etiqueta.' : 'Não foi possível abrir a câmera (' + (err?.message || 'erro desconhecido') + '). Verifique se outro aplicativo está usando a câmera ou use Escolher foto da etiqueta.';
       }
     }
     function stopLabelScanner() {
