@@ -2573,26 +2573,39 @@
       const next = {...old,name,key:wasteProductKey(name),unit,totalQty,totalValue,unitCost:totalValue/totalQty,updatedAt:new Date().toISOString()};
       if (idx >= 0) state.productCatalog[idx] = next; else state.productCatalog.push(next);
     }
-    function wasteProductCost(prod, unit) {
+    function resolveProductCatalogEntry(prod, unit) {
       const key = wasteProductKey(prod);
       if (!key) return null;
+      const store = String(state.storeCode || '').trim().toUpperCase();
       const catalog = (state.productCatalog || []).filter(p =>
-        String(p.store || '').trim().toUpperCase() === String(state.storeCode || '').trim().toUpperCase() &&
-        String(p.unit || 'un').trim().toLowerCase() === String(unit || p.unit || 'un').trim().toLowerCase() &&
+        String(p.store || '').trim().toUpperCase() === store &&
+        String(p.name || '').trim() &&
         Number.isFinite(Number(p.unitCost)) && Number(p.unitCost) > 0
       );
       const exact = catalog.filter(p => wasteProductKey(p.name) === key);
-      const candidates = exact.length ? exact : catalog.filter(p => {
+      const nameMatches = exact.length ? exact : catalog.filter(p => {
         const name = wasteProductKey(p.name);
         return name && (name.startsWith(key) || name.includes(key));
       });
-      if (candidates.length !== 1) return null;
-      return { unitCost:Number(candidates[0].unitCost), unit:candidates[0].unit || 'un', product:candidates[0].name };
+      const uniqueNames = [...new Set(nameMatches.map(p => wasteProductKey(p.name)))];
+      if (uniqueNames.length !== 1) return null;
+      const sameProduct = nameMatches.filter(p => wasteProductKey(p.name) === uniqueNames[0]);
+      const wantedUnit = String(unit || '').trim().toLowerCase();
+      const sameUnit = wantedUnit ? sameProduct.filter(p => String(p.unit || 'un').trim().toLowerCase() === wantedUnit) : [];
+      const choices = sameUnit.length ? sameUnit : sameProduct;
+      if (choices.length !== 1) return null;
+      return choices[0];
+    }
+    function wasteProductCost(prod, unit) {
+      const entry = resolveProductCatalogEntry(prod, unit);
+      if (!entry) return null;
+      return { unitCost:Number(entry.unitCost), unit:entry.unit || 'un', product:entry.name };
     }
     function refreshWasteProductOptions() {
       const list = document.getElementById('waste-product-options');
       if (!list) return;
-      const names = [...new Set((state.productCatalog || []).filter(p => p.store === state.storeCode).map(p => String(p.name || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
+      const store = String(state.storeCode || '').trim().toUpperCase();
+      const names = [...new Set((state.productCatalog || []).filter(p => String(p.store || '').trim().toUpperCase() === store).map(p => String(p.name || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
       list.innerHTML = names.map(name => '<option value="' + escapeWasteText(name) + '"></option>').join('');
     }
     function syncWasteProductCost() {
@@ -2603,12 +2616,10 @@
       refreshWasteProductOptions();
       const key = wasteProductKey(prodEl.value);
       if (!key) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
-      const candidates = (state.productCatalog || []).filter(p => p.store === state.storeCode && (wasteProductKey(p.name) === key || wasteProductKey(p.name).startsWith(key) || wasteProductKey(p.name).includes(key)));
-      const match = candidates.length === 1 ? candidates[0] : candidates.find(p => wasteProductKey(p.name) === key);
-      if (match?.unit) unitEl.value = match.unit;
-      const found = wasteProductCost(prodEl.value, unitEl.value);
-      if (!found) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
-      costEl.value = (Math.round(found.unitCost * 100) / 100).toFixed(2);
+      const entry = resolveProductCatalogEntry(prodEl.value, unitEl.value);
+      if (!entry) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
+      if (entry.unit) unitEl.value = entry.unit;
+      costEl.value = (Math.round(Number(entry.unitCost) * 100) / 100).toFixed(2);
       costEl.dataset.autofilled = 'true';
       updateWastePreview();
     }
