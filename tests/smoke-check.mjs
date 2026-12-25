@@ -110,7 +110,8 @@ assert.ok(html.includes('function updateProductCatalogFromPurchase(batch)'), 'Pu
 assert.ok(html.includes('out.batches = { batches: state.batches.filter(x => x.store === code), products: (state.productCatalog || []).filter(x => x.store === code) };'), 'Product catalog must sync centrally with the batches module');
 assert.ok(html.includes('wasteProductKey(p.name) === key'), 'Waste cost lookup must use the exact product name, not a selected lot');
 assert.ok(html.includes('oninput="syncWasteProductCost()"'), 'Typing a product must update its unit cost');
-assert.ok(html.includes('const resolvedCost = matchedCost ? matchedCost.unitCost : cost'), 'Waste save must use the resolved catalog cost');
+assert.ok(html.includes('const resolvedCost = matchedCost.unitCost;'), 'Waste save must use only the matched catalog cost');
+assert.ok(html.includes('Number.isFinite(resolvedCost) || resolvedCost < 0'), 'Waste save must validate the resolved catalog cost');
 assert.ok(html.includes('if (!matchedCost) return toast(\'Produto sem custo cadastrado'), 'Waste registration must not silently accept a cost unrelated to the product catalog');
 assert.ok(workflow.includes('android.permission.CAMERA'), 'Generated Android APK must declare camera permission');
 assert.ok(html.includes('Permissão da câmera negada'), 'Camera permission errors must explain Android settings recovery');
