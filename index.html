@@ -1975,7 +1975,7 @@
       state.authorizedStores = profile.is_admin ? availableCodes : accesses.map(a => a.store_code);
       state.stores[code] = name;
       persistLocalState();
-      try { await loadStoreStateFromCloud(code); }
+      try { await loadStoreStateFromCloud(code); await loadGlobalProductCatalogForStore(code);
       catch (cloudErr) { console.warn('Entrando em modo local temporário; nuvem indisponível:', cloudErr); setNetBadge('warn', '● Nuvem indisponível'); }
       subscribeStoreRealtime(code);
       return true;
@@ -2634,6 +2634,36 @@
       const next = {...old,name,key:wasteProductKey(name),unit,totalQty,totalValue,unitCost:totalValue/totalQty,updatedAt:new Date().toISOString()};
       if (idx >= 0) state.productCatalog[idx] = next; else state.productCatalog.push(next);
     }
+    async function loadGlobalProductCatalogForStore(storeCode = state.storeCode) {
+      if (!sb || !state.sessionEntered || !storeCode) return;
+      const { data, error } = await sb.from('mc_global_product_catalog')
+        .select('id,product_name,unit,unit_cost,cost_status,active')
+        .eq('active', true).eq('cost_status', 'approved').gt('unit_cost', 0)
+        .order('product_name');
+      if (error) throw error;
+      const globalItems = (data || []).map(item => ({
+        store: String(storeCode).trim().toUpperCase(),
+        name: item.product_name,
+        unit: item.unit || 'un',
+        unitCost: Number(item.unit_cost),
+        globalCatalogId: item.id,
+        source: 'catalogo_global'
+      }));
+      const localItems = (state.productCatalog || []).filter(p =>
+        String(p.store || '').trim().toUpperCase() === String(storeCode).trim().toUpperCase()
+      );
+      const byKey = new Map();
+      [...localItems, ...globalItems].forEach(item => {
+        const key = productCatalogKey(item.store, item.name, item.unit);
+        if (!byKey.has(key) || item.source === 'catalogo_global') byKey.set(key, item);
+      });
+      state.productCatalog = [
+        ...(state.productCatalog || []).filter(p => String(p.store || '').trim().toUpperCase() !== String(storeCode).trim().toUpperCase()),
+        ...byKey.values()
+      ];
+      refreshWasteProductOptions();
+    }
+
     // O custo do desperdício é resolvido pelo cadastro de produtos da filial, sem consultar lotes ativos.
     function resolveProductCatalogEntry(prod, unit) {
       const key = wasteProductKey(prod);
