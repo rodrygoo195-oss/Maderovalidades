@@ -918,9 +918,11 @@
       <div class="card">
         <strong>Registrar desperdício</strong><div class="sub">Registre cada ocorrência para acompanhar o total diário e mensal.</div>
         <label for="waste-date">Data</label><input id="waste-date" type="date">
-        <label for="waste-prod">Produto</label><input id="waste-prod" list="waste-product-options" placeholder="Digite ou selecione o produto" oninput="syncWasteProductCost()" onchange="syncWasteProductCost()"><datalist id="waste-product-options"></datalist>
-        <div class="row"><div style="flex:1"><label for="waste-qty">Quantidade</label><input id="waste-qty" type="number" min="0.01" step="0.01" placeholder="0,00"></div><div style="width:90px"><label for="waste-unit">Unidade</label><select id="waste-unit"><option>un</option><option>kg</option><option>g</option><option>L</option><option>pct</option><option>cx</option></select></div></div>
-        <label for="waste-cost">Custo por unidade (R$)</label><input id="waste-cost" type="number" min="0" step="0.01" placeholder="0,00">
+        <label for="waste-prod">Pesquisar produto no cadastro da unidade</label><input id="waste-prod" list="waste-product-options" autocomplete="off" placeholder="Digite o nome ou código e selecione" oninput="syncWasteProductCost()" onchange="syncWasteProductCost()"><datalist id="waste-product-options"></datalist>
+        <div class="sub" id="waste-product-status" aria-live="polite">Pesquise e selecione um produto cadastrado para carregar o custo.</div>
+        <div class="row"><div style="flex:1"><label for="waste-qty">Quantidade desperdiçada</label><input id="waste-qty" type="number" min="0.01" step="0.01" placeholder="0,00"></div><div style="width:90px"><label for="waste-unit">Unidade</label><select id="waste-unit"><option>un</option><option>kg</option><option>g</option><option>L</option><option>pct</option><option>cx</option></select></div></div>
+        <label for="waste-cost">Custo unitário cadastrado (R$)</label><input id="waste-cost" type="number" min="0" step="0.01" placeholder="Preenchido automaticamente" readonly>
+        <label for="waste-coordinator">Nome do coordenador responsável</label><input id="waste-coordinator" type="text" maxlength="100" placeholder="Nome de quem está registrando">
         <label for="waste-reason">Motivo</label><select id="waste-reason"><option value="">Selecione o motivo</option><option>Vencimento</option><option>Preparo incorreto</option><option>Erro de armazenamento</option><option>Contaminação</option><option>Queda ou acidente</option><option>Sobra de produção</option><option>Outro</option></select>
         <label for="waste-notes">Observação (opcional)</label><textarea id="waste-notes" rows="2" placeholder="Detalhes da ocorrência"></textarea>
         <div class="card-soft" style="margin-top:10px"><div class="row"><span class="sub">Valor estimado do desperdício</span><strong id="waste-preview">R$ 0,00</strong></div></div>
@@ -2676,12 +2678,18 @@
       if (!prodEl || !unitEl || !costEl) return;
       refreshWasteProductOptions();
       const key = wasteProductKey(prodEl.value);
-      if (!key) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
+      const statusEl = document.getElementById('waste-product-status');
+      if (!key) { costEl.value = ''; costEl.dataset.autofilled = 'false'; if(statusEl) statusEl.textContent='Pesquise e selecione um produto cadastrado para carregar o custo.'; updateWastePreview(); return; }
       const entry = resolveProductCatalogEntry(prodEl.value, unitEl.value);
-      if (!entry) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
+      if (!entry || wasteProductKey(entry.name) !== key) {
+        costEl.value = ''; costEl.dataset.autofilled = 'false';
+        if(statusEl) statusEl.textContent='Selecione o nome exato de um produto cadastrado nesta unidade.';
+        updateWastePreview(); return;
+      }
       if (entry.unit) unitEl.value = entry.unit;
       costEl.value = (Math.round(Number(entry.unitCost) * 100) / 100).toFixed(2);
       costEl.dataset.autofilled = 'true';
+      if(statusEl) statusEl.textContent = entry.name + ' • custo unitário carregado: ' + money(Number(entry.unitCost));
       updateWastePreview();
     }
     function updateWastePreview() {
@@ -2694,22 +2702,26 @@
       if (!roleCfg().batches) return toast('Sem permissão para registrar desperdício.');
       if (!state.sessionEntered) return toast('Entre no sistema para registrar.');
       const date = document.getElementById('waste-date').value || todayLocalIso();
-      const prod = document.getElementById('waste-prod').value.trim();
+      const typedProduct = document.getElementById('waste-prod').value.trim();
       const qty = Number(document.getElementById('waste-qty').value);
-      const unit = document.getElementById('waste-unit').value;
-      const cost = Number(document.getElementById('waste-cost').value);
-      const matchedCost = wasteProductCost(prod, unit);
-      const resolvedCost = matchedCost ? matchedCost.unitCost : cost;
-      if (!matchedCost) return toast('Produto sem custo cadastrado para esta unidade. Confira o cadastro do produto antes de registrar o desperdício.');
+      const selectedUnit = document.getElementById('waste-unit').value;
+      const coordinator = document.getElementById('waste-coordinator').value.trim();
+      const matchedCost = wasteProductCost(typedProduct, selectedUnit);
+      if (!matchedCost || wasteProductKey(matchedCost.product) !== wasteProductKey(typedProduct)) return toast('Pesquise e selecione um produto válido do cadastro desta unidade.');
+      const prod = matchedCost.product;
+      const unit = matchedCost.unit || selectedUnit;
+      const resolvedCost = matchedCost.unitCost;
       const reason = document.getElementById('waste-reason').value;
       const notes = document.getElementById('waste-notes').value.trim();
-      if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(resolvedCost) || resolvedCost < 0 || !reason) return toast('Informe produto, quantidade, custo e motivo.');
+      if (!coordinator) return toast('Informe o nome do coordenador responsável.');
+      if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(resolvedCost) || resolvedCost < 0 || !reason) return toast('Informe produto, quantidade e motivo.');
       const ts = new Date(`${date}T12:00:00`).toISOString();
       const value = Math.round(qty * resolvedCost * 100) / 100;
-      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:actorLabel(), source:'registro_manual' });
+      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:coordinator, coordinator, source:'registro_manual' });
       pushAudit('DESCARTE', `${prod} (${fmtNum(qty)} ${unit})`, `${money(value)} • ${reason}`);
       saveState();
       ['waste-prod','waste-qty','waste-cost','waste-reason','waste-notes'].forEach(id => document.getElementById(id).value = '');
+      const coordinatorEl = document.getElementById('waste-coordinator'); if (coordinatorEl) coordinatorEl.value = coordinator;
       document.getElementById('waste-preview').textContent = money(0);
       const wasteCostEl = document.getElementById('waste-cost'); if (wasteCostEl) delete wasteCostEl.dataset.autofilled;
       renderWaste(); renderLosses(); toast('Desperdício registrado.');
@@ -3098,6 +3110,7 @@
 
     (function setupWasteForm() {
       const d=document.getElementById('waste-date'); if(d) d.value=todayLocalIso();
+      const coordinator=document.getElementById('waste-coordinator'); if(coordinator) coordinator.value=actorLabel();
       const m=document.getElementById('waste-month-filter'); if(m) m.value=currentMonthPrefix();
       ['waste-qty','waste-cost'].forEach(id => document.getElementById(id)?.addEventListener('input', () => {
         const q=Number(document.getElementById('waste-qty').value)||0, c=Number(document.getElementById('waste-cost').value)||0;
