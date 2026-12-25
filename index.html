@@ -1481,7 +1481,7 @@
       return {
         schemaVersion: 21, sessionEntered: false, storeCode: '', storeName: '',
         stores: { ...OFFICIAL_STORES }, actor: '', role: '', activeTab: 'home',
-        batches: [], inventoryLogs: [], cashClose: {}, kpis: {}, kpiLocks: {},
+        batches: [], productCatalog: [], inventoryLogs: [], cashClose: {}, kpis: {}, kpiLocks: {},
         movements: [], auditLog: [], activeSessions: {},
         auth: { initializedDefaults: false, customHashes: {}, personalHashes: {}, failedAttempts: 0, lockUntil: 0 },
         cloudRevisions: {}, syncConflict: false, syncInProgress: false, pendingCloudRefresh: false
@@ -1537,7 +1537,7 @@
       const cfg = roleCfg();
       const out = {};
       if (cfg.batches) {
-        out.batches = state.batches.filter(x => x.store === code);
+        out.batches = { batches: state.batches.filter(x => x.store === code), products: (state.productCatalog || []).filter(x => x.store === code) };
         out.inventory = (state.inventoryLogs || []).filter(x => x.store === code);
         out.movements = (state.movements || []).filter(x => x.store === code);
       }
@@ -1602,7 +1602,15 @@
         ['batches','inventory','cash','kpis','movements'].forEach(m => state.cloudRevisions[m] = Number(rows[m]?.revision || 0));
         state.syncConflict = false;
         const keepOther = xs => (xs || []).filter(x => x.store !== storeCode);
-        if (rows.batches?.payload && Array.isArray(rows.batches.payload)) state.batches = [...keepOther(state.batches), ...rows.batches.payload];
+        if (rows.batches?.payload) {
+          const batchPayload = rows.batches.payload;
+          const remoteBatches = Array.isArray(batchPayload) ? batchPayload : (Array.isArray(batchPayload.batches) ? batchPayload.batches : []);
+          state.batches = [...keepOther(state.batches), ...remoteBatches];
+          if (!Array.isArray(state.productCatalog)) state.productCatalog = [];
+          const remoteProducts = Array.isArray(batchPayload.products) ? batchPayload.products : [];
+          state.productCatalog = [...state.productCatalog.filter(x => x.store !== storeCode), ...remoteProducts];
+          if (!remoteProducts.length) migrateProductCatalogFromBatches(storeCode);
+        }
         if (rows.inventory?.payload && Array.isArray(rows.inventory.payload)) state.inventoryLogs = [...keepOther(state.inventoryLogs), ...rows.inventory.payload];
         if (rows.movements?.payload && Array.isArray(rows.movements.payload)) state.movements = [...keepOther(state.movements), ...rows.movements.payload];
         if (rows.cash?.payload && typeof rows.cash.payload === 'object') state.cashClose = { ...Object.fromEntries(Object.entries(state.cashClose || {}).filter(([k]) => !k.startsWith(`${storeCode}:`))), ...rows.cash.payload };
@@ -2110,6 +2118,7 @@
       const batchId = `b_${crypto.randomUUID()}`;
       const batch = { id: batchId, store: state.storeCode, sku, prod, lot, sector, exp, mfg, qty, qtyReceived: qty, unit, price, createdAt: new Date().toISOString() };
       state.batches.push(batch);
+      updateProductCatalogFromPurchase(batch);
       state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, ts: new Date().toISOString() });
       pushAudit('LOTE', `Recebido: ${sku} • ${prod} (${qty} ${unit})`);
       saveState();
@@ -2532,35 +2541,54 @@
     function wasteProductKey(value) {
       return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
     }
+    function productCatalogKey(store, name, unit) {
+      return [String(store || '').trim().toUpperCase(), wasteProductKey(name), String(unit || 'un').trim().toLowerCase()].join('|');
+    }
+    function migrateProductCatalogFromBatches(storeCode) {
+      // Migração única dos dados antigos: cria o cadastro independente usando o histórico já existente.
+      const grouped = new Map();
+      (state.batches || []).filter(b => String(b.store || '').trim().toUpperCase() === String(storeCode || '').trim().toUpperCase()).forEach(b => {
+        const name = String(b.prod || b.product || '').trim(), unit = String(b.unit || 'un').trim();
+        const qty = Math.max(0, Number(b.qtyReceived ?? b.qty) || 0), price = Number(b.price) || 0;
+        if (!name || !qty || price <= 0) return;
+        const key = productCatalogKey(storeCode, name, unit);
+        const item = grouped.get(key) || { store: storeCode, name, key: wasteProductKey(name), unit, totalQty: 0, totalValue: 0 };
+        item.totalQty += qty; item.totalValue += qty * price; grouped.set(key, item);
+      });
+      const existing = new Map((state.productCatalog || []).filter(p => p.store !== storeCode).map(p => [productCatalogKey(p.store,p.name,p.unit),p]));
+      grouped.forEach((p,key) => { if (!existing.has(key)) existing.set(key,{...p,unitCost:p.totalValue/p.totalQty,updatedAt:new Date().toISOString()}); });
+      state.productCatalog = [...existing.values()];
+      persistLocalState();
+    }
+    function updateProductCatalogFromPurchase(batch) {
+      if (!Array.isArray(state.productCatalog)) state.productCatalog = [];
+      const name = String(batch.prod || batch.product || '').trim(), unit = String(batch.unit || 'un').trim();
+      const qty = Math.max(0, Number(batch.qtyReceived ?? batch.qty) || 0), price = Number(batch.price) || 0;
+      if (!name || qty <= 0 || price <= 0) return;
+      const key = productCatalogKey(batch.store, name, unit);
+      const idx = state.productCatalog.findIndex(p => productCatalogKey(p.store,p.name,p.unit) === key);
+      const old = idx >= 0 ? state.productCatalog[idx] : { store:batch.store, name, key:wasteProductKey(name), unit, totalQty:0, totalValue:0 };
+      const totalQty = Math.max(0,Number(old.totalQty)||0) + qty;
+      const totalValue = Math.max(0,Number(old.totalValue)||0) + qty * price;
+      const next = {...old,name,key:wasteProductKey(name),unit,totalQty,totalValue,unitCost:totalValue/totalQty,updatedAt:new Date().toISOString()};
+      if (idx >= 0) state.productCatalog[idx] = next; else state.productCatalog.push(next);
+    }
     function wasteProductCost(prod, unit) {
       const key = wasteProductKey(prod);
       if (!key) return null;
-      const storeBatches = (state.batches || []).filter(b => String(b.store || '').trim().toUpperCase() === String(state.storeCode || '').trim().toUpperCase());
-      const exact = storeBatches.filter(b => wasteProductKey(b.prod || b.product) === key);
-      // Permite digitar um nome curto, como "leite", quando existe apenas um produto compatível.
-      const candidates = exact.length ? exact : [...new Map(storeBatches
-        .filter(b => {
-          const name = wasteProductKey(b.prod || b.product);
-          return name && (name.startsWith(key) || name.includes(key));
-        })
-        .map(b => [wasteProductKey(b.prod || b.product), b])).values()];
-      if (candidates.length !== 1 && !exact.length) return null; // Não escolhe arbitrariamente entre produtos parecidos.
-      const productKey = wasteProductKey(candidates[0].prod || candidates[0].product);
-      const productBatches = storeBatches.filter(b =>
-        wasteProductKey(b.prod || b.product) === productKey &&
-        String(b.unit || 'un').trim().toLowerCase() === String(unit || candidates[0].unit || 'un').trim().toLowerCase() &&
-        Number.isFinite(Number(b.price)) && Number(b.price) > 0
+      const matches = (state.productCatalog || []).filter(p =>
+        String(p.store || '').trim().toUpperCase() === String(state.storeCode || '').trim().toUpperCase() &&
+        wasteProductKey(p.name) === key &&
+        String(p.unit || 'un').trim().toLowerCase() === String(unit || p.unit || 'un').trim().toLowerCase() &&
+        Number.isFinite(Number(p.unitCost)) && Number(p.unitCost) > 0
       );
-      if (!productBatches.length) return null;
-      const qty = productBatches.reduce((sum, b) => sum + Math.max(0, Number(b.qtyReceived ?? b.qty) || 0), 0);
-      if (qty <= 0) return null;
-      const total = productBatches.reduce((sum, b) => sum + Math.max(0, Number(b.qtyReceived ?? b.qty) || 0) * Number(b.price), 0);
-      return { unitCost: total / qty, unit: productBatches[0].unit || 'un', product: candidates[0].prod || candidates[0].product };
+      if (matches.length !== 1) return null;
+      return { unitCost:Number(matches[0].unitCost), unit:matches[0].unit || 'un', product:matches[0].name };
     }
     function refreshWasteProductOptions() {
       const list = document.getElementById('waste-product-options');
       if (!list) return;
-      const names = [...new Set((state.batches || []).filter(b => b.store === state.storeCode).map(b => String(b.prod || b.product || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
+      const names = [...new Set((state.productCatalog || []).filter(p => p.store === state.storeCode).map(p => String(p.name || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
       list.innerHTML = names.map(name => '<option value="' + escapeWasteText(name) + '"></option>').join('');
     }
     function syncWasteProductCost() {
@@ -2570,8 +2598,8 @@
       if (!prodEl || !unitEl || !costEl) return;
       refreshWasteProductOptions();
       const key = wasteProductKey(prodEl.value);
-      const match = (state.batches || []).find(b => b.store === state.storeCode && wasteProductKey(b.prod || b.product) === key);
-      if (match && match.unit) unitEl.value = match.unit;
+      const match = (state.productCatalog || []).find(p => p.store === state.storeCode && wasteProductKey(p.name) === key);
+      if (match?.unit) unitEl.value = match.unit;
       const found = wasteProductCost(prodEl.value, unitEl.value);
       if (!found) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
       costEl.value = (Math.round(found.unitCost * 100) / 100).toFixed(2);
@@ -2594,6 +2622,7 @@
       const cost = Number(document.getElementById('waste-cost').value);
       const matchedCost = wasteProductCost(prod, unit);
       const resolvedCost = matchedCost ? matchedCost.unitCost : cost;
+      if (!matchedCost) return toast('Produto sem custo cadastrado para esta unidade. Confira o cadastro do produto antes de registrar o desperdício.');
       const reason = document.getElementById('waste-reason').value;
       const notes = document.getElementById('waste-notes').value.trim();
       if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(resolvedCost) || resolvedCost < 0 || !reason) return toast('Informe produto, quantidade, custo e motivo.');
