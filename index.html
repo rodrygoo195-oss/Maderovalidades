@@ -2576,14 +2576,18 @@
     function wasteProductCost(prod, unit) {
       const key = wasteProductKey(prod);
       if (!key) return null;
-      const matches = (state.productCatalog || []).filter(p =>
+      const catalog = (state.productCatalog || []).filter(p =>
         String(p.store || '').trim().toUpperCase() === String(state.storeCode || '').trim().toUpperCase() &&
-        wasteProductKey(p.name) === key &&
         String(p.unit || 'un').trim().toLowerCase() === String(unit || p.unit || 'un').trim().toLowerCase() &&
         Number.isFinite(Number(p.unitCost)) && Number(p.unitCost) > 0
       );
-      if (matches.length !== 1) return null;
-      return { unitCost:Number(matches[0].unitCost), unit:matches[0].unit || 'un', product:matches[0].name };
+      const exact = catalog.filter(p => wasteProductKey(p.name) === key);
+      const candidates = exact.length ? exact : catalog.filter(p => {
+        const name = wasteProductKey(p.name);
+        return name && (name.startsWith(key) || name.includes(key));
+      });
+      if (candidates.length !== 1) return null;
+      return { unitCost:Number(candidates[0].unitCost), unit:candidates[0].unit || 'un', product:candidates[0].name };
     }
     function refreshWasteProductOptions() {
       const list = document.getElementById('waste-product-options');
@@ -2598,7 +2602,8 @@
       if (!prodEl || !unitEl || !costEl) return;
       refreshWasteProductOptions();
       const key = wasteProductKey(prodEl.value);
-      const match = (state.productCatalog || []).find(p => p.store === state.storeCode && wasteProductKey(p.name) === key);
+      const candidates = (state.productCatalog || []).filter(p => p.store === state.storeCode && (wasteProductKey(p.name) === key || wasteProductKey(p.name).startsWith(key) || wasteProductKey(p.name).includes(key)));
+      const match = candidates.length === 1 ? candidates[0] : candidates.find(p => wasteProductKey(p.name) === key);
       if (match?.unit) unitEl.value = match.unit;
       const found = wasteProductCost(prodEl.value, unitEl.value);
       if (!found) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
