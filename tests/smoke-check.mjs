@@ -66,11 +66,37 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
 assert.match(sw, /madero-control-v36/);
-assert.ok(html.includes('function wasteProductCost(prod, unit)'), 'Waste entry must resolve unit cost from current store product batches');
+assert.ok(html.includes('function wasteProductCost(prod, unit)'), 'Waste entry must resolve unit cost from the independent product catalog');
 assert.ok(html.includes('function syncWasteProductCost()'), 'Waste product selection must trigger automatic cost lookup');
-assert.ok(html.includes('qtyReceived ?? b.qty'), 'Weighted average must use original received quantities');
+const productStart = html.indexOf('function wasteProductKey');
+const productEnd = html.indexOf('function updateWastePreview', productStart);
+assert.ok(productStart >= 0 && productEnd > productStart, 'Product catalog helpers must be isolated and testable');
+const productContext = {
+  state: { storeCode:'0223', batches:[], productCatalog:[] },
+  persistLocalState() {},
+  escapeWasteText: value => String(value ?? ''),
+  Date, Map, Number, String, Math
+};
+vm.runInNewContext(html.slice(productStart, productEnd) + '\nthis.productFns = { updateProductCatalogFromPurchase, wasteProductCost, productCatalogKey };', productContext);
+productContext.productFns.updateProductCatalogFromPurchase({store:'0223',prod:'Leite Integral',unit:'L',qty:10,qtyReceived:10,price:5});
+productContext.productFns.updateProductCatalogFromPurchase({store:'0223',prod:'Leite Integral',unit:'L',qty:10,qtyReceived:10,price:7});
+assert.equal(productContext.productFns.wasteProductCost('Leite Integral','L').unitCost, 6,
+  'Waste cost must use the weighted average saved in the product catalog');
+assert.equal(productContext.productFns.wasteProductCost('Leite Integral','L').product, 'Leite Integral');
+productContext.state.batches = [];
+assert.equal(productContext.productFns.wasteProductCost('Leite Integral','L').unitCost, 6,
+  'Waste lookup must work without consulting or selecting a lot');
+assert.equal(productContext.productFns.wasteProductCost('leite','L'), null,
+  'Waste lookup must not guess a different product from a partial name');
+assert.equal(productContext.productFns.wasteProductCost('Leite Integral','kg'), null,
+  'Waste lookup must respect the product unit');
+
+assert.ok(html.includes('function updateProductCatalogFromPurchase(batch)'), 'Purchases must update the independent product catalog');
+assert.ok(html.includes('out.batches = { batches: state.batches.filter(x => x.store === code), products: (state.productCatalog || []).filter(x => x.store === code) };'), 'Product catalog must sync centrally with the batches module');
+assert.ok(html.includes('wasteProductKey(p.name) === key'), 'Waste cost lookup must use the exact product name, not a selected lot');
 assert.ok(html.includes('oninput="syncWasteProductCost()"'), 'Typing a product must update its unit cost');
 assert.ok(html.includes('const resolvedCost = matchedCost ? matchedCost.unitCost : cost'), 'Waste save must use the resolved catalog cost');
+assert.ok(html.includes('if (!matchedCost) return toast(\'Produto sem custo cadastrado'), 'Waste registration must not silently accept a cost unrelated to the product catalog');
 assert.ok(workflow.includes('android.permission.CAMERA'), 'Generated Android APK must declare camera permission');
 assert.ok(html.includes('Permissão da câmera negada'), 'Camera permission errors must explain Android settings recovery');
 assert.match(html, /id="tab-home"/);
