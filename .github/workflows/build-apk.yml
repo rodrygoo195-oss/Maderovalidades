@@ -87,6 +87,21 @@ jobs:
         run: |
           npx cap add android || true
           npx cap sync android
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          if not manifest.exists():
+              raise SystemExit('AndroidManifest.xml não foi gerado pelo Capacitor')
+          text = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.CAMERA" />'
+          if 'android.permission.CAMERA' not in text:
+              marker = '    <application'
+              if marker not in text:
+                  raise SystemExit('Tag <application> não encontrada no AndroidManifest.xml')
+              text = text.replace(marker, permission + '\\n' + marker, 1)
+              manifest.write_text(text)
+          print('Permissão de câmera declarada no AndroidManifest.xml')
+          PY
           if [ -f resources/icon.png ]; then
             npx capacitor-assets generate --android
           fi
