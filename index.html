@@ -2602,6 +2602,7 @@
       if (!prodEl || !unitEl || !costEl) return;
       refreshWasteProductOptions();
       const key = wasteProductKey(prodEl.value);
+      if (!key) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
       const candidates = (state.productCatalog || []).filter(p => p.store === state.storeCode && (wasteProductKey(p.name) === key || wasteProductKey(p.name).startsWith(key) || wasteProductKey(p.name).includes(key)));
       const match = candidates.length === 1 ? candidates[0] : candidates.find(p => wasteProductKey(p.name) === key);
       if (match?.unit) unitEl.value = match.unit;
