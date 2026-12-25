@@ -2535,12 +2535,27 @@
     function wasteProductCost(prod, unit) {
       const key = wasteProductKey(prod);
       if (!key) return null;
-      const matches = (state.batches || []).filter(b => b.store === state.storeCode && wasteProductKey(b.prod || b.product) === key && String(b.unit || 'un') === String(unit || 'un') && Number.isFinite(Number(b.price)) && Number(b.price) >= 0);
-      if (!matches.length) return null;
-      const qty = matches.reduce((sum, b) => sum + Math.max(0, Number(b.qtyReceived ?? b.qty) || 0), 0);
+      const storeBatches = (state.batches || []).filter(b => String(b.store || '').trim().toUpperCase() === String(state.storeCode || '').trim().toUpperCase());
+      const exact = storeBatches.filter(b => wasteProductKey(b.prod || b.product) === key);
+      // Permite digitar um nome curto, como "leite", quando existe apenas um produto compatível.
+      const candidates = exact.length ? exact : [...new Map(storeBatches
+        .filter(b => {
+          const name = wasteProductKey(b.prod || b.product);
+          return name && (name.startsWith(key) || name.includes(key));
+        })
+        .map(b => [wasteProductKey(b.prod || b.product), b])).values()];
+      if (candidates.length !== 1 && !exact.length) return null; // Não escolhe arbitrariamente entre produtos parecidos.
+      const productKey = wasteProductKey(candidates[0].prod || candidates[0].product);
+      const productBatches = storeBatches.filter(b =>
+        wasteProductKey(b.prod || b.product) === productKey &&
+        String(b.unit || 'un').trim().toLowerCase() === String(unit || candidates[0].unit || 'un').trim().toLowerCase() &&
+        Number.isFinite(Number(b.price)) && Number(b.price) > 0
+      );
+      if (!productBatches.length) return null;
+      const qty = productBatches.reduce((sum, b) => sum + Math.max(0, Number(b.qtyReceived ?? b.qty) || 0), 0);
       if (qty <= 0) return null;
-      const total = matches.reduce((sum, b) => sum + Math.max(0, Number(b.qtyReceived ?? b.qty) || 0) * Number(b.price), 0);
-      return { unitCost: total / qty, unit: matches[0].unit || 'un' };
+      const total = productBatches.reduce((sum, b) => sum + Math.max(0, Number(b.qtyReceived ?? b.qty) || 0) * Number(b.price), 0);
+      return { unitCost: total / qty, unit: productBatches[0].unit || 'un', product: candidates[0].prod || candidates[0].product };
     }
     function refreshWasteProductOptions() {
       const list = document.getElementById('waste-product-options');
