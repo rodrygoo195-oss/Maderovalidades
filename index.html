@@ -2081,7 +2081,10 @@
     }
     function syncGate() {
       document.getElementById('entry-gate').classList.toggle('hidden', state.sessionEntered);
-      document.getElementById('gate-code').value = ''; 
+      // Recria as opções a partir do catálogo oficial local sempre que a tela de entrada é exibida.
+      // Assim, uma resposta vazia/falha temporária do Supabase não deixa a seleção de lojas vazia.
+      populateGateStores(Object.entries({ ...OFFICIAL_STORES, ...(state.stores || {}) }).map(([code, name]) => ({ code, name })));
+      document.getElementById('gate-code').value = '';
       document.getElementById('gate-actor').value = '';
       onGateCodeInput();
     }
