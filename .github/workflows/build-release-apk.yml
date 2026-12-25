@@ -76,7 +76,31 @@ jobs:
           MADERO_KEY_PASSWORD: ${{ secrets.MADERO_KEY_PASSWORD }}
           MADERO_KEY_ALIAS: ${{ secrets.MADERO_KEY_ALIAS }}
         run: |
-          printf '%s' "$MADERO_KEYSTORE_BASE64" | base64 --decode > android/app/madero-release.jks
+          python3 - <<'PY'
+          import base64
+          import os
+          import re
+          import sys
+
+          encoded = os.environ.get("MADERO_KEYSTORE_BASE64", "")
+          normalized = re.sub(r"\\s+", "", encoded)
+          if not normalized:
+              sys.exit("ERRO: MADERO_KEYSTORE_BASE64 está vazio. Configure o secret com o keystore codificado em Base64.")
+          normalized += "=" * ((4 - len(normalized) % 4) % 4)
+          try:
+              keystore = base64.b64decode(normalized, validate=True)
+          except Exception:
+              sys.exit(
+                  "ERRO: MADERO_KEYSTORE_BASE64 contém caracteres inválidos ou conteúdo truncado. "
+                  "Gere novamente com: base64 -w 0 madero-release.jks. "
+                  "Atualize o secret no GitHub; não cole a chave no código nem no chat."
+              )
+          if len(keystore) < 512:
+              sys.exit("ERRO: o arquivo decodificado é pequeno demais para um keystore válido. Confira o arquivo original.")
+          with open("android/app/madero-release.jks", "wb") as output:
+              output.write(keystore)
+          print("Keystore decodificado; conteúdo não será exibido nos logs.")
+          PY
           chmod 600 android/app/madero-release.jks
           keytool -list -keystore android/app/madero-release.jks -storepass "$MADERO_KEYSTORE_PASSWORD" -alias "$MADERO_KEY_ALIAS" >/dev/null
           node <<'NODE'
