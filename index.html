@@ -1681,7 +1681,18 @@
           loadStoreStateFromCloud(storeCode).then(() => renderAll()).catch(() => {});
         })
         .subscribe(status => {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setNetBadge('warn', '● Atualização em tempo real indisponível');
+          if (status === 'SUBSCRIBED') {
+            setNetBadge('ok', '● Atualização em tempo real conectada');
+            return;
+          }
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn('Canal Realtime com instabilidade:', status);
+            setNetBadge('warn', '● Atualização em tempo real indisponível');
+            return;
+          }
+          if (status === 'CLOSED') {
+            setNetBadge('warn', '● Atualização em tempo real desconectada');
+          }
         });
     }
 
