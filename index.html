@@ -2573,6 +2573,7 @@
       const next = {...old,name,key:wasteProductKey(name),unit,totalQty,totalValue,unitCost:totalValue/totalQty,updatedAt:new Date().toISOString()};
       if (idx >= 0) state.productCatalog[idx] = next; else state.productCatalog.push(next);
     }
+    // O custo do desperdício é resolvido pelo cadastro de produtos da filial, sem consultar lotes ativos.
     function resolveProductCatalogEntry(prod, unit) {
       const key = wasteProductKey(prod);
       if (!key) return null;
