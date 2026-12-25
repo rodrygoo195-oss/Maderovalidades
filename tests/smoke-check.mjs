@@ -117,7 +117,7 @@ assert.ok(html.includes('wasteProductKey(p.name) === key'), 'Waste cost lookup m
 assert.ok(html.includes('oninput="syncWasteProductCost()"'), 'Typing a product must update its unit cost');
 assert.ok(html.includes('const resolvedCost = matchedCost.unitCost;'), 'Waste save must use only the matched catalog cost');
 assert.ok(html.includes('Number.isFinite(resolvedCost) || resolvedCost < 0'), 'Waste save must validate the resolved catalog cost');
-assert.ok(html.includes(\"if (!matchedCost || wasteProductKey(matchedCost.product) !== wasteProductKey(typedProduct)) return toast('Pesquise e selecione um produto válido do cadastro desta unidade.')\"), 'Waste registration must require an exact product match from the current store catalog');
+assert.ok(html.includes("if (!matchedCost || wasteProductKey(matchedCost.product) !== wasteProductKey(typedProduct)) return toast('Pesquise e selecione um produto válido do cadastro desta unidade.')"), 'Waste registration must require an exact product match from the current store catalog');
 assert.ok(workflow.includes('android.permission.CAMERA'), 'Generated Android APK must declare camera permission');
 assert.ok(html.includes('Permissão da câmera negada'), 'Camera permission errors must explain Android settings recovery');
 assert.match(html, /id="tab-home"/);
