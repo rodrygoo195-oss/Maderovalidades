@@ -1975,7 +1975,7 @@
       state.authorizedStores = profile.is_admin ? availableCodes : accesses.map(a => a.store_code);
       state.stores[code] = name;
       persistLocalState();
-      try { await loadStoreStateFromCloud(code); await loadGlobalProductCatalogForStore(code);
+      try { await loadStoreStateFromCloud(code); await loadGlobalProductCatalogForStore(code); }
       catch (cloudErr) { console.warn('Entrando em modo local temporário; nuvem indisponível:', cloudErr); setNetBadge('warn', '● Nuvem indisponível'); }
       subscribeStoreRealtime(code);
       return true;
