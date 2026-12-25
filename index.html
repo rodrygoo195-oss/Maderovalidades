@@ -1666,10 +1666,16 @@
       }
     }
     let _realtimeChannel = null;
+    let _realtimeRetryTimer = null;
+    let _realtimeRetryAttempt = 0;
     function subscribeStoreRealtime(storeCode) {
       if (!sb || !state.sessionEntered || !storeCode) return;
-      if (_realtimeChannel) { sb.removeChannel(_realtimeChannel); _realtimeChannel = null; }
-      _realtimeChannel = sb.channel(`mc-control-${storeCode}-${state.authUserId}`)
+      clearTimeout(_realtimeRetryTimer);
+      _realtimeRetryTimer = null;
+      if (_realtimeChannel) { const previous = _realtimeChannel; _realtimeChannel = null; sb.removeChannel(previous); }
+      const channel = sb.channel(`mc-control-${storeCode}-${state.authUserId}`);
+      _realtimeChannel = channel;
+      channel
         .on('postgres_changes', { event: '*', schema: 'public', table: 'mc_operational_state', filter: `store_code=eq.${storeCode}` }, payload => {
           if (payload?.new?.updated_by === state.authUserId || state.syncConflict) return;
           if (_syncTimer || state.syncInProgress) { state.pendingCloudRefresh = true; return; }
@@ -1680,21 +1686,40 @@
           if (_syncTimer || state.syncInProgress) { state.pendingCloudRefresh = true; return; }
           loadStoreStateFromCloud(storeCode).then(() => renderAll()).catch(() => {});
         })
-        .subscribe(status => {
+        .subscribe((status, err) => {
+          if (_realtimeChannel !== channel) return;
           if (status === 'SUBSCRIBED') {
+            _realtimeRetryAttempt = 0;
             setNetBadge('ok', '● Atualização em tempo real conectada');
+            console.info('Madero Control Realtime conectado:', storeCode);
             return;
           }
           if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            console.warn('Canal Realtime com instabilidade:', status);
-            setNetBadge('warn', '● Atualização em tempo real indisponível');
+            const detail = err ? { message: err.message, code: err.code, statusCode: err.statusCode, cause: err.cause } : null;
+            console.error('Falha no canal Realtime:', { status, detail, storeCode, userId: state.authUserId });
+            setNetBadge('warn', '● Atualização em tempo real indisponível; reconectando');
+            if (state.sessionEntered && state.storeCode === storeCode && navigator.onLine) {
+              const delay = Math.min(30000, 2000 * Math.pow(2, Math.min(_realtimeRetryAttempt++, 4)));
+              _realtimeRetryTimer = setTimeout(() => {
+                if (_realtimeChannel === channel && state.sessionEntered && state.storeCode === storeCode) subscribeStoreRealtime(storeCode);
+              }, delay);
+            }
             return;
           }
           if (status === 'CLOSED') {
+            console.warn('Canal Realtime fechado:', storeCode);
             setNetBadge('warn', '● Atualização em tempo real desconectada');
           }
         });
     }
+    window.addEventListener('online', () => {
+      if (state.sessionEntered && state.storeCode) subscribeStoreRealtime(state.storeCode);
+    });
+    window.addEventListener('offline', () => {
+      clearTimeout(_realtimeRetryTimer);
+      _realtimeRetryTimer = null;
+      setNetBadge('warn', '● Sem conexão; Realtime pausado');
+    });
 
     function loadState() {
       try {
