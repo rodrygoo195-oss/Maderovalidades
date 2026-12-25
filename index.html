@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Madero Control" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
   <style>
     :root {
       --bg: #0b0f14;
@@ -1484,12 +1484,12 @@
         batches: [], productCatalog: [], inventoryLogs: [], cashClose: {}, kpis: {}, kpiLocks: {},
         movements: [], auditLog: [], activeSessions: {},
         auth: { initializedDefaults: false, customHashes: {}, personalHashes: {}, failedAttempts: 0, lockUntil: 0 },
-        cloudRevisions: {}, syncConflict: false, syncInProgress: false, pendingCloudRefresh: false
+        cloudRevisions: {}, syncConflict: false, syncInProgress: false, pendingCloudRefresh: false, pendingCloudSync: false
       };
     }
 
     function persistLocalState() {
-      const snapshot = { ...state, syncInProgress: false, pendingCloudRefresh: false };
+      const snapshot = { ...state, syncInProgress: false, pendingCloudRefresh: false, pendingCloudSync: false };
       const raw = JSON.stringify(snapshot);
       localStorage.setItem(STORAGE_KEY, raw);
       if (state.authUserId) localStorage.setItem(`${STORAGE_KEY}:${state.authUserId}`, raw);
@@ -1528,6 +1528,10 @@
     }
     function scheduleCloudSync() {
       if (!sb || !navigator.onLine || !state.sessionEntered || !state.storeCode || state.syncConflict) return;
+      if (state.syncInProgress) {
+        state.pendingCloudSync = true;
+        return;
+      }
       clearTimeout(_syncTimer);
       _syncTimer = setTimeout(() => { _syncTimer = null; syncStoreStateToCloud(); }, 900);
     }
@@ -1551,7 +1555,11 @@
       return out;
     }
     async function syncStoreStateToCloud() {
-      if (!sb || !navigator.onLine || !state.sessionEntered || !state.storeCode || state.syncConflict || state.syncInProgress) return;
+      if (!sb || !navigator.onLine || !state.sessionEntered || !state.storeCode || state.syncConflict) return;
+      if (state.syncInProgress) {
+        state.pendingCloudSync = true;
+        return;
+      }
       state.syncInProgress = true;
       const storeAtStart = state.storeCode;
       try {
@@ -1585,6 +1593,11 @@
         setNetBadge('warn', '● Falha ao sincronizar');
       } finally {
         state.syncInProgress = false;
+        const needsAnotherSync = state.pendingCloudSync;
+        state.pendingCloudSync = false;
+        if (needsAnotherSync && !state.syncConflict && state.storeCode === storeAtStart && navigator.onLine) {
+          scheduleCloudSync();
+        }
         if (state.pendingCloudRefresh && !state.syncConflict && state.storeCode === storeAtStart) {
           state.pendingCloudRefresh = false;
           setTimeout(() => loadStoreStateFromCloud(storeAtStart).then(() => renderAll()).catch(() => {}), 250);
