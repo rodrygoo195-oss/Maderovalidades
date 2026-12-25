@@ -94,8 +94,8 @@ assert.equal(productContext.productFns.wasteProductCost('leite','L'), null,
 assert.equal(productContext.productFns.wasteProductCost('Leite Integral','kg'), null,
   'Waste lookup must respect the product unit');
 
-assert.equal(productContext.productFns.resolveProductCatalogEntry('leite','un').unit, 'L',
-  'Name lookup must resolve the catalog entry and its unit even when the waste form starts with another unit');
+assert.equal(productContext.productFns.resolveProductCatalogEntry('Leite Integral','un').unit, 'L',
+  'Exact product lookup must infer the catalog unit when the waste form starts with the default unit');
 assert.equal(productContext.productFns.wasteProductCost('LEITE INTEGRAL','L').unitCost, 6,
   'Product lookup must be case-insensitive and independent of lot selection');
 
