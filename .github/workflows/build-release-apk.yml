@@ -83,7 +83,7 @@ jobs:
           import sys
 
           encoded = os.environ.get("MADERO_KEYSTORE_BASE64", "")
-          normalized = re.sub(r"\\s+", "", encoded)
+          normalized = re.sub(r"\s+", "", encoded)
           if not normalized:
               sys.exit("ERRO: MADERO_KEYSTORE_BASE64 está vazio. Configure o secret com o keystore codificado em Base64.")
           normalized += "=" * ((4 - len(normalized) % 4) % 4)
