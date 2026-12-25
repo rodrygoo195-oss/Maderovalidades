@@ -2592,7 +2592,8 @@
       const sameProduct = nameMatches.filter(p => wasteProductKey(p.name) === uniqueNames[0]);
       const wantedUnit = String(unit || '').trim().toLowerCase();
       const sameUnit = wantedUnit ? sameProduct.filter(p => String(p.unit || 'un').trim().toLowerCase() === wantedUnit) : [];
-      const choices = sameUnit.length ? sameUnit : sameProduct;
+      const mayInferUnit = !wantedUnit || wantedUnit === 'un';
+      const choices = sameUnit.length ? sameUnit : (mayInferUnit ? sameProduct : []);
       if (choices.length !== 1) return null;
       return choices[0];
     }
