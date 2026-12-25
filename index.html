@@ -918,7 +918,7 @@
       <div class="card">
         <strong>Registrar desperdício</strong><div class="sub">Registre cada ocorrência para acompanhar o total diário e mensal.</div>
         <label for="waste-date">Data</label><input id="waste-date" type="date">
-        <label for="waste-prod">Produto</label><input id="waste-prod" placeholder="Nome do produto">
+        <label for="waste-prod">Produto</label><input id="waste-prod" list="waste-product-options" placeholder="Digite ou selecione o produto" oninput="syncWasteProductCost()" onchange="syncWasteProductCost()"><datalist id="waste-product-options"></datalist>
         <div class="row"><div style="flex:1"><label for="waste-qty">Quantidade</label><input id="waste-qty" type="number" min="0.01" step="0.01" placeholder="0,00"></div><div style="width:90px"><label for="waste-unit">Unidade</label><select id="waste-unit"><option>un</option><option>kg</option><option>g</option><option>L</option><option>pct</option><option>cx</option></select></div></div>
         <label for="waste-cost">Custo por unidade (R$)</label><input id="waste-cost" type="number" min="0" step="0.01" placeholder="0,00">
         <label for="waste-reason">Motivo</label><select id="waste-reason"><option value="">Selecione o motivo</option><option>Vencimento</option><option>Preparo incorreto</option><option>Erro de armazenamento</option><option>Contaminação</option><option>Queda ou acidente</option><option>Sobra de produção</option><option>Outro</option></select>
@@ -2529,6 +2529,46 @@
     function escapeWasteText(v) {
       return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
+    function wasteProductKey(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+    function wasteProductCost(prod, unit) {
+      const key = wasteProductKey(prod);
+      if (!key) return null;
+      const matches = (state.batches || []).filter(b => b.store === state.storeCode && wasteProductKey(b.prod || b.product) === key && String(b.unit || 'un') === String(unit || 'un') && Number.isFinite(Number(b.price)) && Number(b.price) >= 0);
+      if (!matches.length) return null;
+      const qty = matches.reduce((sum, b) => sum + Math.max(0, Number(b.qtyReceived ?? b.qty) || 0), 0);
+      if (qty <= 0) return null;
+      const total = matches.reduce((sum, b) => sum + Math.max(0, Number(b.qtyReceived ?? b.qty) || 0) * Number(b.price), 0);
+      return { unitCost: total / qty, unit: matches[0].unit || 'un' };
+    }
+    function refreshWasteProductOptions() {
+      const list = document.getElementById('waste-product-options');
+      if (!list) return;
+      const names = [...new Set((state.batches || []).filter(b => b.store === state.storeCode).map(b => String(b.prod || b.product || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
+      list.innerHTML = names.map(name => '<option value="' + escapeWasteText(name) + '"></option>').join('');
+    }
+    function syncWasteProductCost() {
+      const prodEl = document.getElementById('waste-prod');
+      const unitEl = document.getElementById('waste-unit');
+      const costEl = document.getElementById('waste-cost');
+      if (!prodEl || !unitEl || !costEl) return;
+      refreshWasteProductOptions();
+      const key = wasteProductKey(prodEl.value);
+      const match = (state.batches || []).find(b => b.store === state.storeCode && wasteProductKey(b.prod || b.product) === key);
+      if (match && match.unit) unitEl.value = match.unit;
+      const found = wasteProductCost(prodEl.value, unitEl.value);
+      if (!found) { costEl.dataset.autofilled = 'false'; updateWastePreview(); return; }
+      costEl.value = (Math.round(found.unitCost * 100) / 100).toFixed(2);
+      costEl.dataset.autofilled = 'true';
+      updateWastePreview();
+    }
+    function updateWastePreview() {
+      const qty = Number(document.getElementById('waste-qty')?.value || 0);
+      const cost = Number(document.getElementById('waste-cost')?.value || 0);
+      const preview = document.getElementById('waste-preview');
+      if (preview) preview.textContent = money(Math.round(qty * cost * 100) / 100);
+    }
     function saveWaste() {
       if (!roleCfg().batches) return toast('Sem permissão para registrar desperdício.');
       if (!state.sessionEntered) return toast('Entre no sistema para registrar.');
@@ -2537,19 +2577,23 @@
       const qty = Number(document.getElementById('waste-qty').value);
       const unit = document.getElementById('waste-unit').value;
       const cost = Number(document.getElementById('waste-cost').value);
+      const matchedCost = wasteProductCost(prod, unit);
+      const resolvedCost = matchedCost ? matchedCost.unitCost : cost;
       const reason = document.getElementById('waste-reason').value;
       const notes = document.getElementById('waste-notes').value.trim();
-      if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0 || !reason) return toast('Informe produto, quantidade, custo e motivo.');
+      if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(resolvedCost) || resolvedCost < 0 || !reason) return toast('Informe produto, quantidade, custo e motivo.');
       const ts = new Date(`${date}T12:00:00`).toISOString();
-      const value = Math.round(qty * cost * 100) / 100;
-      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:cost, value, reason, notes, ts, actor:actorLabel(), source:'registro_manual' });
+      const value = Math.round(qty * resolvedCost * 100) / 100;
+      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:actorLabel(), source:'registro_manual' });
       pushAudit('DESCARTE', `${prod} (${fmtNum(qty)} ${unit})`, `${money(value)} • ${reason}`);
       saveState();
       ['waste-prod','waste-qty','waste-cost','waste-reason','waste-notes'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('waste-preview').textContent = money(0);
+      const wasteCostEl = document.getElementById('waste-cost'); if (wasteCostEl) delete wasteCostEl.dataset.autofilled;
       renderWaste(); renderLosses(); toast('Desperdício registrado.');
     }
     function renderWaste() {
+      refreshWasteProductOptions();
       const all = wasteMovements().sort((a,b) => String(b.ts).localeCompare(String(a.ts)));
       const today = todayLocalIso(), month = document.getElementById('waste-month-filter')?.value || currentMonthPrefix();
       const sum = xs => xs.reduce((n,x) => n + (Number(x.value)||0), 0);
