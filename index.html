@@ -1029,6 +1029,16 @@
         <div class="sub" style="margin-top:4px;">Aprove ou rejeite solicitações de funcionários. A filial solicitada aparece em cada pedido; o cargo é definido pela liderança.</div>
         <div id="admin-access-requests-list" style="margin-top:10px;"><div class="sub">Carregando solicitações...</div></div>
       </div>
+      <div class="card hidden" id="admin-go-stores-card">
+        <div class="row"><strong>Unidades vinculadas ao G.O.</strong><span class="badge b-green">Até 10 lojas</span></div>
+        <div class="sub" style="margin:5px 0 10px;">O ADM define quais lojas cada conta G.O. pode consultar. O usuário poderá alternar somente entre as lojas ativas desta lista.</div>
+        <label for="go-assignment-user">Conta G.O.</label>
+        <select id="go-assignment-user" onchange="renderGoStoreAssignmentSelection()"><option value="">Carregando contas...</option></select>
+        <div class="row" style="margin:12px 0 8px;"><strong style="font-size:13px;">Lojas autorizadas</strong><span class="sub" id="go-assignment-count">0/10 selecionadas</span></div>
+        <div id="go-assignment-stores" class="card-soft" style="max-height:340px;overflow:auto;"><div class="sub">Selecione uma conta G.O.</div></div>
+        <button class="btn btn-block" style="margin-top:10px;" onclick="saveGoStoreAssignments()">SALVAR LOJAS DO G.O.</button>
+        <div class="sub" style="margin-top:7px;">A alteração é validada no banco de dados e não concede permissão de edição operacional.</div>
+      </div>
       <div class="card">
         <strong>Quem está usando (por loja)</strong>
         <div id="admin-active-users" style="margin-top:6px;"></div>
@@ -2802,11 +2812,98 @@
       await loadAccessRequests();
     }
 
+    let goAssignmentUsers = [];
+    let goAssignmentAccesses = [];
+    let goAssignmentStores = [];
+
+    async function loadGoStoreAssignments() {
+      const card = document.getElementById('admin-go-stores-card');
+      if (!card) return;
+      const isAdmin = state.sessionEntered && state.role === 'administrativo';
+      card.classList.toggle('hidden', !isAdmin);
+      if (!isAdmin) return;
+      const list = document.getElementById('go-assignment-stores');
+      list.innerHTML = '<div class="sub">Carregando contas e lojas...</div>';
+      try {
+        const [profilesResult, accessesResult, storesResult] = await Promise.all([
+          sb.from('mc_profiles').select('id,email,full_name,status,is_admin').eq('status', 'active').eq('is_admin', false),
+          sb.from('mc_user_store_access').select('user_id,store_code,role,active').eq('role', 'go'),
+          sb.from('stores').select('code,name').order('code')
+        ]);
+        if (profilesResult.error) throw profilesResult.error;
+        if (accessesResult.error) throw accessesResult.error;
+        if (storesResult.error) throw storesResult.error;
+        const goIds = new Set((accessesResult.data || []).map(a => a.user_id));
+        goAssignmentUsers = (profilesResult.data || []).filter(p => goIds.has(p.id));
+        goAssignmentAccesses = accessesResult.data || [];
+        goAssignmentStores = storesResult.data || [];
+        const select = document.getElementById('go-assignment-user');
+        const previous = select.value;
+        select.innerHTML = '<option value="">Selecione uma conta G.O.</option>' + goAssignmentUsers
+          .map(p => `<option value="${p.id}">${escapeWasteText(p.full_name || p.email)} — ${escapeWasteText(p.email)}</option>`).join('');
+        select.value = goAssignmentUsers.some(p => p.id === previous) ? previous : (goAssignmentUsers[0]?.id || '');
+        if (!goAssignmentUsers.length) list.innerHTML = '<div class="sub">Nenhuma conta G.O. ativa encontrada. Primeiro aprove uma conta com o cargo G.O.</div>';
+        else renderGoStoreAssignmentSelection();
+      } catch (err) {
+        list.innerHTML = `<div class="sub" style="color:#fca5a5;">Não foi possível carregar: ${escapeWasteText(err.message || 'erro')}</div>`;
+      }
+    }
+
+    function renderGoStoreAssignmentSelection() {
+      const userId = document.getElementById('go-assignment-user')?.value;
+      const list = document.getElementById('go-assignment-stores');
+      if (!list) return;
+      if (!userId) { list.innerHTML = '<div class="sub">Selecione uma conta G.O.</div>'; return; }
+      const activeCodes = new Set(goAssignmentAccesses.filter(a => a.user_id === userId && a.active).map(a => a.store_code));
+      list.innerHTML = goAssignmentStores.map(store => {
+        const code = String(store.code).trim().padStart(4, '0');
+        const checked = activeCodes.has(code);
+        return `<label style="display:flex;align-items:center;gap:9px;padding:7px 4px;margin:0;border-bottom:1px solid var(--border);color:var(--text);">
+          <input class="go-store-assignment" type="checkbox" value="${escapeWasteText(code)}" ${checked ? 'checked' : ''} onchange="updateGoStoreSelectionCounter()" style="width:18px;min-height:18px;flex:0 0 18px;">
+          <span style="font-size:12px;">${escapeWasteText(code)} — ${escapeWasteText(store.name || lookupStore(code)?.name || 'Loja')}</span>
+        </label>`;
+      }).join('') || '<div class="sub">Nenhuma loja cadastrada.</div>';
+      updateGoStoreSelectionCounter();
+    }
+
+    function updateGoStoreSelectionCounter() {
+      const boxes = [...document.querySelectorAll('.go-store-assignment')];
+      const selected = boxes.filter(box => box.checked).length;
+      const counter = document.getElementById('go-assignment-count');
+      if (counter) counter.textContent = `${selected}/10 selecionadas`;
+      boxes.forEach(box => { box.disabled = !box.checked && selected >= 10; });
+    }
+
+    async function saveGoStoreAssignments() {
+      if (!state.sessionEntered || state.role !== 'administrativo') return toast('Somente o ADM pode configurar as lojas do G.O.');
+      const userId = document.getElementById('go-assignment-user')?.value;
+      const storeCodes = [...document.querySelectorAll('.go-store-assignment:checked')].map(box => box.value);
+      if (!userId) return toast('Selecione uma conta G.O.');
+      if (storeCodes.length < 1 || storeCodes.length > 10) return toast('Selecione de 1 a 10 lojas.');
+      const button = document.querySelector('#admin-go-stores-card button[onclick="saveGoStoreAssignments()"]');
+      if (button) { button.disabled = true; button.textContent = 'SALVANDO...'; }
+      try {
+        const { data, error } = await sb.rpc('mc_set_go_store_assignments', {
+          p_user_id: userId, p_store_codes: storeCodes
+        });
+        if (error) throw error;
+        if (data?.success === false) throw new Error(data.message || 'Não foi possível salvar as lojas.');
+        toast(`Acesso G.O. atualizado: ${Number(data?.assigned_count || storeCodes.length)} loja(s).`);
+        await loadGoStoreAssignments();
+        await pushAudit('ACESSO', `ADM atualizou as lojas autorizadas de uma conta G.O. (${storeCodes.length} lojas)`);
+      } catch (err) {
+        toast(err.message || 'Falha ao salvar as lojas do G.O.');
+      } finally {
+        if (button) { button.disabled = false; button.textContent = 'SALVAR LOJAS DO G.O.'; }
+      }
+    }
+
     function renderAdminPanel() {
       const canManageAccessRequests = ['administrativo', 'gestor'].includes(state.role);
       const accessRequestsCard = document.getElementById('admin-access-requests-card');
       if (accessRequestsCard) accessRequestsCard.classList.toggle('hidden', !canManageAccessRequests);
       if (canManageAccessRequests) loadAccessRequests();
+      loadGoStoreAssignments();
       const today = todayLocalIso();
       const cashToday = Object.entries(state.cashClose || {}).filter(([k]) => k.endsWith(`:${today}`)).reduce((a, [, v]) => a + (Number(v?.value) || 0), 0);
       document.getElementById('admin-summary-grid').innerHTML = `<div class="stat-box"><div class="stat-val" style="color:var(--green-light);">${money(cashToday)}</div><div class="sub">Caixa hoje</div></div><div class="stat-box"><div class="stat-val">${state.batches.length}</div><div class="sub">Lotes ativos</div></div><div class="stat-box"><div class="stat-val">${(state.inventoryLogs || []).length}</div><div class="sub">Inventários</div></div>`;
