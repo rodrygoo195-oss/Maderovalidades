@@ -65,6 +65,8 @@ jobs:
             exit 1
           fi
           docker rm -f madero-ai-ci
+      - name: Test batch snapshot payload formats
+        run: deno test supabase/functions/madero-ai-tools/batch-payload_test.ts
       - name: Type-check Supabase Edge Functions
         run: |
           # The repository lockfile pins the app's npm dependency graph; allow Deno's

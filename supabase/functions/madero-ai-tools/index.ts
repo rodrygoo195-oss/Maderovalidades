@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { extractBatchRows } from "./batch-payload.ts";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 
@@ -123,7 +124,7 @@ Deno.serve(async (request: Request) => {
           .limit(1)
           .maybeSingle();
         if (error) return reply(503, { error: "Não foi possível consultar os lotes sincronizados da unidade." });
-        const allRows = Array.isArray(batchState?.payload) ? batchState.payload : [];
+        const allRows = extractBatchRows(batchState?.payload);
         const storeRows = allRows.filter((row) => isRecord(row) && row.store === storeCode);
         const catalog = storeRows.slice(0, 5000).sort((a, b) => String(a.exp ?? "").localeCompare(String(b.exp ?? "")));
         const matches = catalog.filter((row) => normalize(String(row.prod ?? row.product ?? "")) === targetProduct && normalize(String(row.lot ?? "")) === targetLot);
