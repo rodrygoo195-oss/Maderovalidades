@@ -2687,6 +2687,10 @@
       const query = normalizeGlobalProductName(input.value);
       if (!query) { if (status) status.textContent = 'Os produtos cadastrados aparecerão como sugestões.'; return null; }
       const matches = (globalProductLookup || []).filter(item => normalizeGlobalProductName(item.product_name) === query);
+      if (lastCatalogAutofilledUnit && unitSelect && unitSelect.value === lastCatalogAutofilledUnit) unitSelect.value = 'un';
+      lastCatalogAutofilledUnit = '';
+      if (lastCatalogAutofilledPrice && priceInput && priceInput.value === lastCatalogAutofilledPrice) priceInput.value = '';
+      lastCatalogAutofilledPrice = '';
       if (matches.length !== 1) {
         if (status) status.textContent = matches.length > 1
           ? 'Há mais de um cadastro compatível. Confira o nome antes de continuar.'
@@ -2695,10 +2699,6 @@
       }
       const match = matches[0];
       input.value = match.product_name;
-      if (lastCatalogAutofilledUnit && unitSelect && unitSelect.value === lastCatalogAutofilledUnit) unitSelect.value = 'un';
-      lastCatalogAutofilledUnit = '';
-      if (lastCatalogAutofilledPrice && priceInput && priceInput.value === lastCatalogAutofilledPrice) priceInput.value = '';
-      lastCatalogAutofilledPrice = '';
       const unitMap = { un:'un', unidade:'un', kg:'kg', pct:'pct', cx:'cx', fd:'fd', rl:'rl', lt:'lt', l:'l', pt:'pt', bj:'bj' };
       const unit = unitMap[String(match.unit || '').trim().toLowerCase()];
       if (unit && unitSelect && [...unitSelect.options].some(option => option.value === unit)) {
