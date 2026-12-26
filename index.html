@@ -2675,9 +2675,9 @@
       if (!list) return;
       const store = String(state.storeCode || '').trim().toUpperCase();
       const items = (state.productCatalog || []).filter(p => String(p.store || '').trim().toUpperCase() === store && p.name);
-      const unique = [...new Map(items.map(p => [String(p.name).trim(), p])).values()]
-        .sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR'));
-      list.innerHTML = unique.map(p => '<option value="' + escapeWasteText(p.name) + '"></option>').join('');
+      const unique = [...new Map(items.map(p => [productCatalogKey(p.store, p.name, p.unit), p])).values()]
+        .sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR') || String(a.unit).localeCompare(String(b.unit), 'pt-BR'));
+      list.innerHTML = unique.map(p => '<option value="' + escapeWasteText(p.name) + ' — ' + escapeWasteText(p.unit || 'un') + '"></option>').join('');
     }
 
     function syncReceiveProduct() {
@@ -2687,11 +2687,13 @@
       refreshReceiveProductOptions();
       const typed = String(input.value || '').trim();
       if (!typed) { if (status) status.textContent = 'Digite para buscar no catálogo oficial.'; return; }
-      const key = wasteProductKey(typed);
       const store = String(state.storeCode || '').trim().toUpperCase();
-      const matches = (state.productCatalog || []).filter(p =>
-        String(p.store || '').trim().toUpperCase() === store && wasteProductKey(p.name) === key
+      const storeItems = (state.productCatalog || []).filter(p =>
+        String(p.store || '').trim().toUpperCase() === store && p.name
       );
+      const selected = storeItems.find(p => typed === String(p.name).trim() + ' — ' + String(p.unit || 'un').trim());
+      const key = wasteProductKey(typed);
+      const matches = selected ? [selected] : storeItems.filter(p => wasteProductKey(p.name) === key);
       if (matches.length !== 1) {
         if (status) status.textContent = matches.length > 1
           ? 'Há mais de uma apresentação/unidade com esse nome. Confira a opção correta.'
