@@ -360,7 +360,7 @@ def analyse_image(
         else decoded_original_image if not enhanced_image_base64 and decoded_original_image is not None
         else decode_image(enhanced_image_base64 or image_base64, mime_type)
     )
-    timings["image_decode_ms"] = round((perf_counter() - decode_started) * 1000, 2)
+    timings["image_selection_ms"] = round((perf_counter() - decode_started) * 1000, 2)
     ocr_started = perf_counter()
     primary = extract_fields(engine.read(primary_image))
     timings["primary_ocr_ms"] = round((perf_counter() - ocr_started) * 1000, 2)
