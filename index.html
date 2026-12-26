@@ -2704,10 +2704,19 @@
       input.value = item.name;
       const unit = String(item.unit || 'un').trim().toLowerCase();
       const unitSelect = document.getElementById('rec-unit');
-      if (unitSelect && [...unitSelect.options].some(o => o.value.toLowerCase() === unit)) unitSelect.value = unit;
+      const unitSupported = !!unitSelect && [...unitSelect.options].some(o => o.value.toLowerCase() === unit);
+      if (unitSupported) unitSelect.value = unit;
       const priceInput = document.getElementById('rec-price');
-      if (priceInput && Number.isFinite(Number(item.unitCost)) && Number(item.unitCost) > 0) priceInput.value = Number(item.unitCost).toFixed(2);
-      if (status) status.textContent = item.name + ' • unidade e custo oficial preenchidos automaticamente.';
+      const hasOfficialCost = Number.isFinite(Number(item.unitCost)) && Number(item.unitCost) > 0;
+      if (priceInput && hasOfficialCost) priceInput.value = Number(item.unitCost).toFixed(2);
+      if (status) {
+        const warnings = [];
+        if (!unitSupported) warnings.push('unidade "' + unit + '" não disponível no campo; confira antes de salvar');
+        if (!hasOfficialCost) warnings.push('custo oficial não disponível');
+        status.textContent = item.name + (warnings.length
+          ? ' • Produto localizado. Atenção: ' + warnings.join('; ') + '.'
+          : ' • unidade e custo oficial preenchidos automaticamente.');
+      }
     }
 
     // O custo do desperdício é resolvido pelo cadastro de produtos da filial, sem consultar lotes ativos.
