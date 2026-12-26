@@ -753,7 +753,9 @@
         <input id="rec-sku" placeholder="Ex: SKU-101" />
 
         <label for="rec-prod">Nome do produto</label>
-        <input id="rec-prod" placeholder="Ex: Hambúrguer Madero" />
+        <input id="rec-prod" list="global-product-options" placeholder="Digite ou selecione um produto cadastrado" oninput="suggestGlobalProductNames()" onchange="applyGlobalProductMatch()" />
+        <datalist id="global-product-options"></datalist>
+        <div id="rec-prod-match-status" class="sub" style="margin-top:4px;" aria-live="polite">Os produtos cadastrados aparecerão como sugestões.</div>
 
         <label for="rec-lot">Lote</label>
         <input id="rec-lot" placeholder="Ex: L240518" />
@@ -1975,7 +1977,7 @@
       state.authorizedStores = profile.is_admin ? availableCodes : accesses.map(a => a.store_code);
       state.stores[code] = name;
       persistLocalState();
-      try { await loadStoreStateFromCloud(code); await loadGlobalProductCatalogForStore(code); }
+      try { await loadStoreStateFromCloud(code); await loadGlobalProductCatalogForStore(code); await loadGlobalProductLookup(); }
       catch (cloudErr) { console.warn('Entrando em modo local temporário; nuvem indisponível:', cloudErr); setNetBadge('warn', '● Nuvem indisponível'); }
       subscribeStoreRealtime(code);
       return true;
@@ -2637,6 +2639,66 @@
       const next = {...old,name,key:wasteProductKey(name),unit,totalQty,totalValue,unitCost:totalValue/totalQty,updatedAt:new Date().toISOString()};
       if (idx >= 0) state.productCatalog[idx] = next; else state.productCatalog.push(next);
     }
+    // Catálogo de nomes separado da aprovação de custos: reconhecimento não depende de preço aprovado.
+    let globalProductLookup = [];
+    function normalizeGlobalProductName(value) {
+      return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+    async function loadGlobalProductLookup() {
+      if (!sb || !state.sessionEntered) return;
+      try {
+        const { data, error } = await sb.from('mc_global_product_catalog')
+          .select('id,product_name,unit,unit_cost,cost_status,active')
+          .eq('active', true).order('product_name').limit(1000);
+        if (error) throw error;
+        globalProductLookup = Array.isArray(data) ? data : [];
+        suggestGlobalProductNames();
+      } catch (error) {
+        console.warn('Catálogo de nomes indisponível:', error);
+        const status = document.getElementById('rec-prod-match-status');
+        if (status) status.textContent = 'Não foi possível carregar as sugestões do catálogo. Você ainda pode digitar o produto.';
+      }
+    }
+    function suggestGlobalProductNames() {
+      const input = document.getElementById('rec-prod');
+      const list = document.getElementById('global-product-options');
+      if (!input || !list) return;
+      const query = normalizeGlobalProductName(input.value);
+      const matches = (globalProductLookup || []).filter(item => {
+        const name = normalizeGlobalProductName(item.product_name);
+        return !query || name.includes(query);
+      }).slice(0, 30);
+      list.innerHTML = matches.map(item => '<option value="' + escapeWasteText(item.product_name) + '"></option>').join('');
+    }
+    function applyGlobalProductMatch() {
+      const input = document.getElementById('rec-prod');
+      const unitSelect = document.getElementById('rec-unit');
+      const priceInput = document.getElementById('rec-price');
+      const status = document.getElementById('rec-prod-match-status');
+      if (!input) return null;
+      const query = normalizeGlobalProductName(input.value);
+      if (!query) { if (status) status.textContent = 'Os produtos cadastrados aparecerão como sugestões.'; return null; }
+      const matches = (globalProductLookup || []).filter(item => normalizeGlobalProductName(item.product_name) === query);
+      if (matches.length !== 1) {
+        if (status) status.textContent = matches.length > 1
+          ? 'Há mais de um cadastro compatível. Confira o nome antes de continuar.'
+          : 'Produto ainda não encontrado no catálogo; confira a digitação.';
+        return null;
+      }
+      const match = matches[0];
+      input.value = match.product_name;
+      const unitMap = { un:'un', unidade:'un', kg:'kg', pct:'pct', pacote:'pct', cx:'cx', caixa:'cx', pt:'pt', rl:'rl', bd:'bd', pc:'pc' };
+      const unit = unitMap[String(match.unit || '').trim().toLowerCase()];
+      if (unit && unitSelect && [...unitSelect.options].some(option => option.value === unit)) unitSelect.value = unit;
+      if (match.cost_status === 'approved' && Number.isFinite(Number(match.unit_cost)) && Number(match.unit_cost) > 0) {
+        if (priceInput && !priceInput.value) priceInput.value = Number(match.unit_cost).toFixed(2);
+        if (status) status.textContent = 'Produto identificado no catálogo. Unidade conferida' + (unit ? ': ' + String(match.unit).toUpperCase() : '') + '; custo aprovado.';
+      } else {
+        if (status) status.textContent = 'Produto identificado no catálogo. O custo ainda está pendente de validação e não será preenchido automaticamente.';
+      }
+      return match;
+    }
+
     async function loadGlobalProductCatalogForStore(storeCode = state.storeCode) {
       if (!sb || !state.sessionEntered || !storeCode) return;
       const { data, error } = await sb.from('mc_global_product_catalog')
@@ -3125,6 +3187,7 @@
           }
         };
         setIfSafe('rec-prod', data.product, data.product_confidence, 'produto', 0.65);
+        applyGlobalProductMatch();
         setIfSafe('rec-lot', data.lot, data.lot_confidence, 'lote', 0.72);
         setIfSafe('rec-mfg', data.manufacture_date, data.manufacture_confidence, 'fabricação', 0.85);
         setIfSafe('rec-exp', data.expiry_date, data.expiry_confidence, 'validade', 0.90);
