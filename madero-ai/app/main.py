@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+from threading import Lock
 from time import perf_counter
 from functools import lru_cache
 from typing import Any
@@ -13,6 +14,10 @@ from pydantic import BaseModel, Field
 from .label_reader import PaddleOCREngine, analyse_image, decode_image
 
 app = FastAPI(title="Madero AI", version="0.1.0", docs_url=None, redoc_url=None)
+
+# PaddleOCR is memory-intensive. A single process must run only one inference
+# pipeline at a time to avoid concurrent image/model allocations exhausting RAM.
+_OCR_SLOT = Lock()
 
 
 class ReadLabelRequest(BaseModel):
@@ -51,7 +56,8 @@ def health() -> dict[str, Any]:
     configured = bool(os.getenv("MADERO_AI_API_KEY"))
     return {"status": "ok", "service": "madero-ai", "version": app.version,
             "api_key_configured": configured, "ocr_engine": "paddleocr-3.8.0",
-            "ocr_engine_ready": get_engine.cache_info().currsize > 0}
+            "ocr_engine_ready": get_engine.cache_info().currsize > 0,
+            "ocr_busy": _OCR_SLOT.locked()}
 
 
 @app.post("/v1/read-label")
@@ -64,13 +70,16 @@ def read_label(
         raise HTTPException(status_code=503, detail="Madero AI não configurada.")
     if not __import__("hmac").compare_digest(x_madero_ai_key, expected):
         raise HTTPException(status_code=401, detail="Não autorizado.")
+    # Fail fast instead of letting several OCR requests allocate model/image
+    # buffers concurrently. The client can safely retry after the active scan.
+    if not _OCR_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Outra leitura está em andamento. Aguarde e tente novamente.")
     started_at = perf_counter()
     try:
-        # Validate and decode each upload once, then reuse the Pillow images in
-        # the OCR pipeline. The original image is still validated even when an
-        # enhanced copy is supplied, but is only sent to OCR if fallback is needed.
+        # Decode only the enhanced image for the primary pass. The original is
+        # decoded lazily by analyse_image only if the fallback pass is required.
+        # This avoids holding two full-resolution Pillow images for every scan.
         image_decode_started = perf_counter()
-        original_image = decode_image(payload.image_base64, payload.mime_type)
         enhanced_image = (
             decode_image(payload.enhanced_image_base64, payload.mime_type)
             if payload.enhanced_image_base64 else None
@@ -81,7 +90,7 @@ def read_label(
             get_engine(),
             payload.enhanced_image_base64,
             payload.existing_products,
-            decoded_original_image=original_image,
+            decoded_original_image=None,
             decoded_enhanced_image=enhanced_image,
         )
         result.setdefault("timings_ms", {})["image_decode_ms"] = round(
@@ -92,6 +101,8 @@ def read_label(
     except Exception as exc:
         # Do not leak model/runtime internals or image contents to clients.
         raise HTTPException(status_code=503, detail="Falha temporária no mecanismo de leitura.") from exc
+    finally:
+        _OCR_SLOT.release()
     result["store_code"] = payload.store_code
     result["engine"] = "paddleocr-3.8.0"
     result["processing_time_ms"] = round((perf_counter() - started_at) * 1000, 2)
