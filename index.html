@@ -753,7 +753,9 @@
         <input id="rec-sku" placeholder="Ex: SKU-101" />
 
         <label for="rec-prod">Nome do produto</label>
-        <input id="rec-prod" placeholder="Ex: Hambúrguer Madero" />
+        <input id="rec-prod" list="rec-product-options" autocomplete="off" placeholder="Digite para localizar no catálogo oficial" oninput="syncReceiveProduct()" onchange="syncReceiveProduct()" />
+        <datalist id="rec-product-options"></datalist>
+        <div id="rec-product-status" class="sub" style="margin-top:5px;" aria-live="polite">Digite para buscar no catálogo oficial.</div>
 
         <label for="rec-lot">Lote</label>
         <input id="rec-lot" placeholder="Ex: L240518" />
@@ -2665,6 +2667,56 @@
         ...byKey.values()
       ];
       refreshWasteProductOptions();
+      refreshReceiveProductOptions();
+    }
+
+    function refreshReceiveProductOptions() {
+      const list = document.getElementById('rec-product-options');
+      if (!list) return;
+      const store = String(state.storeCode || '').trim().toUpperCase();
+      const items = (state.productCatalog || []).filter(p => String(p.store || '').trim().toUpperCase() === store && p.name);
+      const unique = [...new Map(items.map(p => [productCatalogKey(p.store, p.name, p.unit), p])).values()]
+        .sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR') || String(a.unit).localeCompare(String(b.unit), 'pt-BR'));
+      list.innerHTML = unique.map(p => '<option value="' + escapeWasteText(p.name) + ' — ' + escapeWasteText(p.unit || 'un') + '"></option>').join('');
+    }
+
+    function syncReceiveProduct() {
+      const input = document.getElementById('rec-prod');
+      const status = document.getElementById('rec-product-status');
+      if (!input) return;
+      refreshReceiveProductOptions();
+      const typed = String(input.value || '').trim();
+      if (!typed) { if (status) status.textContent = 'Digite para buscar no catálogo oficial.'; return; }
+      const store = String(state.storeCode || '').trim().toUpperCase();
+      const storeItems = (state.productCatalog || []).filter(p =>
+        String(p.store || '').trim().toUpperCase() === store && p.name
+      );
+      const selected = storeItems.find(p => typed === String(p.name).trim() + ' — ' + String(p.unit || 'un').trim());
+      const key = wasteProductKey(typed);
+      const matches = selected ? [selected] : storeItems.filter(p => wasteProductKey(p.name) === key);
+      if (matches.length !== 1) {
+        if (status) status.textContent = matches.length > 1
+          ? 'Há mais de uma apresentação/unidade com esse nome. Confira a opção correta.'
+          : 'Produto ainda não localizado. Escolha uma sugestão do catálogo ou confirme o cadastro antes de registrar.';
+        return;
+      }
+      const item = matches[0];
+      input.value = item.name;
+      const unit = String(item.unit || 'un').trim().toLowerCase();
+      const unitSelect = document.getElementById('rec-unit');
+      const unitSupported = !!unitSelect && [...unitSelect.options].some(o => o.value.toLowerCase() === unit);
+      if (unitSupported) unitSelect.value = unit;
+      const priceInput = document.getElementById('rec-price');
+      const hasOfficialCost = Number.isFinite(Number(item.unitCost)) && Number(item.unitCost) > 0;
+      if (priceInput && hasOfficialCost) priceInput.value = Number(item.unitCost).toFixed(2);
+      if (status) {
+        const warnings = [];
+        if (!unitSupported) warnings.push('unidade "' + unit + '" não disponível no campo; confira antes de salvar');
+        if (!hasOfficialCost) warnings.push('custo oficial não disponível');
+        status.textContent = item.name + (warnings.length
+          ? ' • Produto localizado. Atenção: ' + warnings.join('; ') + '.'
+          : ' • unidade e custo oficial preenchidos automaticamente.');
+      }
     }
 
     // O custo do desperdício é resolvido pelo cadastro de produtos da filial, sem consultar lotes ativos.
