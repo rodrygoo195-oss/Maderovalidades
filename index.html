@@ -2335,8 +2335,8 @@
       });
       state.movements.filter(m => m.store === state.storeCode).forEach(m => {
         const k = normSku(m.sku || m.prod);
-        if (!map.has(k)) return;
-        const g = map.get(k);
+        const g = map.get(k) || Array.from(map.values()).find(row => normSku(row.prod) === normSku(m.prod));
+        if (!g) return;
         if (m.type === 'ENTRADA') g.entradas = Number((g.entradas + Number(m.qty || 0)).toFixed(4));
         if (m.type === 'CONSUMO' || m.type === 'DESCARTE') g.saidas = Number((g.saidas + Number(m.qty || 0)).toFixed(4));
         // Registros manuais antigos de desperdício ainda não baixavam os lotes.
@@ -2928,13 +2928,13 @@
       const productStockKey = normSku(prod);
       const unitKey = String(unit || 'un').trim().toLowerCase();
       const productBatches = (state.batches || [])
-        .filter(b => b.store === state.storeCode && normSku(b.sku || b.prod) === productStockKey && String(b.unit || 'un').trim().toLowerCase() === unitKey)
+        .filter(b => b.store === state.storeCode && normSku(b.prod || b.product) === productStockKey && String(b.unit || 'un').trim().toLowerCase() === unitKey)
         .sort((a,b) => String(a.exp || '').localeCompare(String(b.exp || '')));
       const physicalStock = productBatches.reduce((total,b) => total + Math.max(0, Number(b.qty) || 0), 0);
       const previousManualWaste = (state.movements || []).filter(m =>
         m.type === 'DESCARTE' && m.store === state.storeCode &&
         m.source === 'registro_manual' && !m.stockDeducted &&
-        normSku(m.sku || m.prod) === productStockKey &&
+        normSku(m.prod || m.sku) === productStockKey &&
         String(m.unit || 'un').trim().toLowerCase() === unitKey
       ).reduce((total,m) => total + Math.max(0, Number(m.qty) || 0), 0);
       const availableStock = Math.max(0, Number((physicalStock - previousManualWaste).toFixed(4)));
@@ -2949,7 +2949,7 @@
         remainingWaste = Number((remainingWaste - deducted).toFixed(4));
       }
       if (remainingWaste > 0.0001) return toast('Não foi possível dar baixa no estoque. Nenhum desperdício foi registrado; atualize o estoque e tente novamente.');
-      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:productStockKey, prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:coordinator, coordinator, source:'registro_manual', stockDeducted:true });
+      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:coordinator, coordinator, source:'registro_manual', stockDeducted:true });
       pushAudit('DESCARTE', `${prod} (${fmtNum(qty)} ${unit})`, `${money(value)} • ${reason}`);
       saveState();
       ['waste-prod','waste-qty','waste-cost','waste-reason','waste-notes'].forEach(id => document.getElementById(id).value = '');
