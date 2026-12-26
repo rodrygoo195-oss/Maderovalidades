@@ -2171,7 +2171,15 @@
       state.activeTab = tab;
       if (tab === 'home') renderDashboard();
       if (tab === 'validity') renderBatches();
-      if (tab === 'search') renderCatalogSearch();
+      if (tab === 'search') {
+        const summary = document.getElementById('catalog-search-summary');
+        if (!globalProductLookup.length) {
+          if (summary) summary.textContent = 'Carregando catálogo de produtos...';
+          loadGlobalProductLookup().then(() => renderCatalogSearch());
+        } else {
+          renderCatalogSearch();
+        }
+      }
       if (tab === 'inventory') renderInventory();
       if (tab === 'cash') renderCash();
       if (tab === 'waste') renderWaste();
@@ -2715,6 +2723,8 @@
         console.warn('Catálogo de nomes indisponível:', error);
         const status = document.getElementById('rec-prod-match-status');
         if (status) status.textContent = 'Não foi possível carregar as sugestões do catálogo. Você ainda pode digitar o produto.';
+        const searchStatus = document.getElementById('catalog-search-summary');
+        if (searchStatus) searchStatus.textContent = 'Falha ao carregar o catálogo. Confira sua conexão e tente abrir a aba novamente.';
       }
     }
     function globalProductSearchTokens(value) {
