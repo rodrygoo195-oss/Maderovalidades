@@ -9,6 +9,7 @@ import base64
 import binascii
 import io
 import re
+from time import perf_counter
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Protocol
@@ -343,12 +344,26 @@ def analyse_image(
     engine: OCREngine,
     enhanced_image_base64: str | None = None,
     existing_products: list[dict[str, str]] | None = None,
+    decoded_original_image: Image.Image | None = None,
+    decoded_enhanced_image: Image.Image | None = None,
 ) -> dict[str, Any]:
+    started_at = perf_counter()
+    timings: dict[str, float] = {}
+    # The API may pass already-validated Pillow images so each upload is decoded
+    # only once. Keep base64 inputs for backwards compatibility with unit tests.
     # The enhanced image is the default OCR input. Most clear labels need only
     # one model pass; the original is analyzed only when product or expiry is
     # missing/uncertain, preserving a conservative fallback for difficult photos.
-    primary_image = enhanced_image_base64 or image_base64
-    primary = extract_fields(engine.read(decode_image(primary_image, mime_type)))
+    decode_started = perf_counter()
+    primary_image = (
+        decoded_enhanced_image if enhanced_image_base64 and decoded_enhanced_image is not None
+        else decoded_original_image if not enhanced_image_base64 and decoded_original_image is not None
+        else decode_image(enhanced_image_base64 or image_base64, mime_type)
+    )
+    timings["image_decode_ms"] = round((perf_counter() - decode_started) * 1000, 2)
+    ocr_started = perf_counter()
+    primary = extract_fields(engine.read(primary_image))
+    timings["primary_ocr_ms"] = round((perf_counter() - ocr_started) * 1000, 2)
     needs_fallback = (
         not primary.get("product")
         or float(primary.get("product_confidence", 0)) < 0.65
@@ -358,10 +373,19 @@ def analyse_image(
     if not enhanced_image_base64 or not needs_fallback:
         if enhanced_image_base64:
             primary["image_variants_compared"] = 1
+        context_started = perf_counter()
         _apply_context_agents(primary, existing_products)
+        timings["catalog_and_expiry_ms"] = round((perf_counter() - context_started) * 1000, 2)
+        timings["total_analysis_ms"] = round((perf_counter() - started_at) * 1000, 2)
+        primary["timings_ms"] = timings
         return primary
 
-    original = extract_fields(engine.read(decode_image(image_base64, mime_type)))
+    fallback_decode_started = perf_counter()
+    original_image = decoded_original_image or decode_image(image_base64, mime_type)
+    timings["fallback_image_decode_ms"] = round((perf_counter() - fallback_decode_started) * 1000, 2)
+    fallback_ocr_started = perf_counter()
+    original = extract_fields(engine.read(original_image))
+    timings["fallback_ocr_ms"] = round((perf_counter() - fallback_ocr_started) * 1000, 2)
     warnings = [value for value in [primary.get("notes"), original.get("notes")] if value]
     for field, confidence_field, threshold in [
         ("product", "product_confidence", 0.65),
@@ -400,6 +424,10 @@ def analyse_image(
     ))
     primary["requires_human_confirmation"] = True
     primary["image_variants_compared"] = 2
+    context_started = perf_counter()
     _apply_context_agents(primary, existing_products)
+    timings["catalog_and_expiry_ms"] = round((perf_counter() - context_started) * 1000, 2)
+    timings["total_analysis_ms"] = round((perf_counter() - started_at) * 1000, 2)
+    primary["timings_ms"] = timings
     return primary
 
