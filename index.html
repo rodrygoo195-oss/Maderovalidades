@@ -2857,7 +2857,7 @@
     function wasteProductCost(prod, unit) {
       const entry = resolveProductCatalogEntry(prod, unit);
       if (!entry) return null;
-      return { unitCost:Number(entry.unitCost), costApproved: entry.costStatus === 'approved' && Number.isFinite(Number(entry.unitCost)) && Number(entry.unitCost) > 0, unit:entry.unit || 'un', product:entry.name };
+      return { unitCost:Number(entry.unitCost), costApproved: (entry.costStatus === 'approved' || (!entry.costStatus && Number(entry.unitCost) > 0)) && Number.isFinite(Number(entry.unitCost)) && Number(entry.unitCost) > 0, unit:entry.unit || 'un', product:entry.name };
     }
     function refreshWasteProductOptions() {
       const list = document.getElementById('waste-product-options');
@@ -2882,7 +2882,7 @@
         updateWastePreview(); return;
       }
       if (entry.unit) unitEl.value = entry.unit;
-      const costApproved = entry.costStatus === 'approved' && Number.isFinite(Number(entry.unitCost)) && Number(entry.unitCost) > 0;
+      const costApproved = (entry.costStatus === 'approved' || (!entry.costStatus && Number(entry.unitCost) > 0)) && Number.isFinite(Number(entry.unitCost)) && Number(entry.unitCost) > 0;
       if (costApproved) {
         costEl.value = (Math.round(Number(entry.unitCost) * 100) / 100).toFixed(2);
         costEl.dataset.autofilled = 'true';
