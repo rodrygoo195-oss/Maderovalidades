@@ -69,6 +69,7 @@ def read_label(
         # Validate and decode each upload once, then reuse the Pillow images in
         # the OCR pipeline. The original image is still validated even when an
         # enhanced copy is supplied, but is only sent to OCR if fallback is needed.
+        image_decode_started = perf_counter()
         original_image = decode_image(payload.image_base64, payload.mime_type)
         enhanced_image = (
             decode_image(payload.enhanced_image_base64, payload.mime_type)
@@ -82,6 +83,9 @@ def read_label(
             payload.existing_products,
             decoded_original_image=original_image,
             decoded_enhanced_image=enhanced_image,
+        )
+        result.setdefault("timings_ms", {})["image_decode_ms"] = round(
+            (perf_counter() - image_decode_started) * 1000, 2
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
