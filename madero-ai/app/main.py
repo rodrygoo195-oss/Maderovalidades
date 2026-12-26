@@ -84,6 +84,7 @@ def read_label(
             decode_image(payload.enhanced_image_base64, payload.mime_type)
             if payload.enhanced_image_base64 else None
         )
+        request_image_decode_ms = round((perf_counter() - image_decode_started) * 1000, 2)
         result = analyse_image(
             payload.image_base64,
             payload.mime_type,
@@ -93,9 +94,7 @@ def read_label(
             decoded_original_image=None,
             decoded_enhanced_image=enhanced_image,
         )
-        result.setdefault("timings_ms", {})["image_decode_ms"] = round(
-            (perf_counter() - image_decode_started) * 1000, 2
-        )
+        result.setdefault("timings_ms", {})["request_image_decode_ms"] = request_image_decode_ms
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
