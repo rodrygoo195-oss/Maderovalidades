@@ -2891,9 +2891,9 @@
       const statusEl = document.getElementById('waste-product-status');
       if (!key) { costEl.value = ''; costEl.dataset.autofilled = 'false'; if(statusEl) statusEl.textContent='Pesquise e selecione um produto cadastrado para carregar o custo.'; updateWastePreview(); return; }
       const entry = resolveProductCatalogEntry(prodEl.value, unitEl.value);
-      if (!entry || wasteProductKey(entry.name) !== key) {
+      if (!entry) {
         costEl.value = ''; costEl.dataset.autofilled = 'false';
-        if(statusEl) statusEl.textContent='Selecione o nome exato de um produto cadastrado nesta unidade.';
+        if(statusEl) statusEl.textContent='Nenhum produto único correspondente. Digite mais parte do nome ou escolha o produto completo.';
         updateWastePreview(); return;
       }
       if (entry.unit) unitEl.value = entry.unit;
@@ -2924,7 +2924,7 @@
       const selectedUnit = document.getElementById('waste-unit').value;
       const coordinator = document.getElementById('waste-coordinator').value.trim();
       const matchedCost = wasteProductCost(typedProduct, selectedUnit);
-      if (!matchedCost || wasteProductKey(matchedCost.product) !== wasteProductKey(typedProduct)) return toast('Pesquise e selecione um produto válido do cadastro desta unidade.');
+      if (!matchedCost) return toast('Produto não encontrado ou nome ambíguo. Digite mais parte do nome para identificar um único produto cadastrado nesta unidade.');
       const prod = matchedCost.product;
       const unit = matchedCost.unit || selectedUnit;
       const reason = document.getElementById('waste-reason').value;
