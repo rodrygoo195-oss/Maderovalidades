@@ -793,6 +793,12 @@
               <option value="kg">kg</option>
               <option value="pct">pct</option>
               <option value="cx">cx</option>
+              <option value="fd">fd</option>
+              <option value="rl">rl</option>
+              <option value="lt">lt</option>
+              <option value="l">l</option>
+              <option value="pt">pt</option>
+              <option value="bj">bj</option>
             </select>
           </div>
           <div style="flex:1;">
@@ -2687,7 +2693,7 @@
       }
       const match = matches[0];
       input.value = match.product_name;
-      const unitMap = { un:'un', unidade:'un', kg:'kg', pct:'pct', pacote:'pct', cx:'cx', caixa:'cx', pt:'pt', rl:'rl', bd:'bd', pc:'pc' };
+      const unitMap = { un:'un', unidade:'un', kg:'kg', pct:'pct', cx:'cx', fd:'fd', rl:'rl', lt:'lt', l:'l', pt:'pt', bj:'bj' };
       const unit = unitMap[String(match.unit || '').trim().toLowerCase()];
       if (unit && unitSelect && [...unitSelect.options].some(option => option.value === unit)) unitSelect.value = unit;
       if (match.cost_status === 'approved' && Number.isFinite(Number(match.unit_cost)) && Number(match.unit_cost) > 0) {
