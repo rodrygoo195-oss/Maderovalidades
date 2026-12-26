@@ -2949,19 +2949,24 @@
       if (qty - availableStock > 0.0001) return toast(`Estoque insuficiente. Disponível: ${fmtNum(availableStock)} ${unit}. Reduza a quantidade do desperdício.`);
       let remainingWaste = qty;
       let wasteValue = 0;
-      let wasteCostMissing = false;
       for (const batch of productBatches) {
         if (remainingWaste <= 0.0001) break;
         const batchQty = Math.max(0, Number(batch.qty) || 0);
         const deducted = Math.min(batchQty, remainingWaste);
         const batchUnitCost = Number(batch.price);
-        if (!Number.isFinite(batchUnitCost) || batchUnitCost <= 0) wasteCostMissing = true;
-        else wasteValue += deducted * batchUnitCost;
+        if (!Number.isFinite(batchUnitCost) || batchUnitCost <= 0) return toast('Há lote sem custo de entrada. Complete o custo do lote antes de registrar o desperdício; nenhuma baixa foi salva.');
+        wasteValue += deducted * batchUnitCost;
+        remainingWaste = Number((remainingWaste - deducted).toFixed(4));
+      }
+      if (remainingWaste > 0.0001) return toast('Não foi possível calcular a baixa completa. Nenhum desperdício foi registrado; atualize o estoque e tente novamente.');
+      remainingWaste = qty;
+      for (const batch of productBatches) {
+        if (remainingWaste <= 0.0001) break;
+        const batchQty = Math.max(0, Number(batch.qty) || 0);
+        const deducted = Math.min(batchQty, remainingWaste);
         batch.qty = Number((batchQty - deducted).toFixed(4));
         remainingWaste = Number((remainingWaste - deducted).toFixed(4));
       }
-      if (remainingWaste > 0.0001) return toast('Não foi possível dar baixa no estoque. Nenhum desperdício foi registrado; atualize o estoque e tente novamente.');
-      if (wasteCostMissing) return toast('Há lote sem custo de entrada. Complete o custo do lote antes de registrar o desperdício; nenhuma baixa foi salva.');
       const value = Math.round(wasteValue * 100) / 100;
       const resolvedCost = qty > 0 ? value / qty : 0;
       state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:coordinator, coordinator, source:'registro_manual', stockDeducted:true });
