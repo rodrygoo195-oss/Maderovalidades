@@ -753,7 +753,9 @@
         <input id="rec-sku" placeholder="Ex: SKU-101" />
 
         <label for="rec-prod">Nome do produto</label>
-        <input id="rec-prod" placeholder="Ex: Hambúrguer Madero" />
+        <input id="rec-prod" list="rec-product-options" autocomplete="off" placeholder="Digite para localizar no catálogo oficial" oninput="syncReceiveProduct()" onchange="syncReceiveProduct()" />
+        <datalist id="rec-product-options"></datalist>
+        <div id="rec-product-status" class="sub" style="margin-top:5px;" aria-live="polite">Digite para buscar no catálogo oficial.</div>
 
         <label for="rec-lot">Lote</label>
         <input id="rec-lot" placeholder="Ex: L240518" />
@@ -2665,6 +2667,45 @@
         ...byKey.values()
       ];
       refreshWasteProductOptions();
+      refreshReceiveProductOptions();
+    }
+
+    function refreshReceiveProductOptions() {
+      const list = document.getElementById('rec-product-options');
+      if (!list) return;
+      const store = String(state.storeCode || '').trim().toUpperCase();
+      const items = (state.productCatalog || []).filter(p => String(p.store || '').trim().toUpperCase() === store && p.name);
+      const unique = [...new Map(items.map(p => [String(p.name).trim(), p])).values()]
+        .sort((a,b) => String(a.name).localeCompare(String(b.name), 'pt-BR'));
+      list.innerHTML = unique.map(p => '<option value="' + escapeWasteText(p.name) + '"></option>').join('');
+    }
+
+    function syncReceiveProduct() {
+      const input = document.getElementById('rec-prod');
+      const status = document.getElementById('rec-product-status');
+      if (!input) return;
+      refreshReceiveProductOptions();
+      const typed = String(input.value || '').trim();
+      if (!typed) { if (status) status.textContent = 'Digite para buscar no catálogo oficial.'; return; }
+      const key = wasteProductKey(typed);
+      const store = String(state.storeCode || '').trim().toUpperCase();
+      const matches = (state.productCatalog || []).filter(p =>
+        String(p.store || '').trim().toUpperCase() === store && wasteProductKey(p.name) === key
+      );
+      if (matches.length !== 1) {
+        if (status) status.textContent = matches.length > 1
+          ? 'Há mais de uma apresentação/unidade com esse nome. Confira a opção correta.'
+          : 'Produto ainda não localizado. Escolha uma sugestão do catálogo ou confirme o cadastro antes de registrar.';
+        return;
+      }
+      const item = matches[0];
+      input.value = item.name;
+      const unit = String(item.unit || 'un').trim().toLowerCase();
+      const unitSelect = document.getElementById('rec-unit');
+      if (unitSelect && [...unitSelect.options].some(o => o.value.toLowerCase() === unit)) unitSelect.value = unit;
+      const priceInput = document.getElementById('rec-price');
+      if (priceInput && Number.isFinite(Number(item.unitCost)) && Number(item.unitCost) > 0) priceInput.value = Number(item.unitCost).toFixed(2);
+      if (status) status.textContent = item.name + ' • unidade e custo oficial preenchidos automaticamente.';
     }
 
     // O custo do desperdício é resolvido pelo cadastro de produtos da filial, sem consultar lotes ativos.
