@@ -836,6 +836,10 @@
           <div class="sub">Saldo consolidado</div>
         </div>
         <div class="stat-box">
+          <div class="stat-val" id="inv-stat-value">R$ 0,00</div>
+          <div class="sub">Valor total do estoque</div>
+        </div>
+        <div class="stat-box">
           <div class="stat-val" id="inv-stat-confs" style="color:var(--gold);">0</div>
           <div class="sub">Conferências</div>
         </div>
@@ -865,6 +869,7 @@
                 <th>Produto</th>
                 <th>Lotes</th>
                 <th>Saldo</th>
+                <th>Valor (R$)</th>
                 <th>Físico</th>
                 <th>Div.</th>
                 <th>Motivo</th>
@@ -2328,10 +2333,12 @@
       const map = new Map();
       state.batches.filter(b => b.store === state.storeCode).forEach(b => {
         const k = normSku(b.sku || b.prod);
-        if (!map.has(k)) map.set(k, { sku: k, prod: b.prod, sector: b.sector, unit: b.unit, lotes: [], entradas: 0, saidas: 0, saldo: 0 });
+        if (!map.has(k)) map.set(k, { sku: k, prod: b.prod, sector: b.sector, unit: b.unit, lotes: [], entradas: 0, saidas: 0, saldo: 0, valor: 0 });
         const g = map.get(k);
         g.lotes.push(b);
-        g.saldo = Number((g.saldo + Number(b.qty || 0)).toFixed(4));
+        const batchQty = Math.max(0, Number(b.qty) || 0);
+        g.saldo = Number((g.saldo + batchQty).toFixed(4));
+        g.valor = Number((g.valor + batchQty * Math.max(0, Number(b.price) || 0)).toFixed(2));
       });
       state.movements.filter(m => m.store === state.storeCode).forEach(m => {
         const k = normSku(m.sku || m.prod);
@@ -2358,6 +2365,8 @@
       document.getElementById('inv-stat-skus').textContent = allRows.length;
       document.getElementById('inv-stat-saldo').textContent = fmtNum(allRows.reduce((s, r) => s + r.saldo, 0));
       document.getElementById('inv-stat-confs').textContent = logs.length;
+      const stockValueEl = document.getElementById('inv-stat-value');
+      if (stockValueEl) stockValueEl.textContent = money(allRows.reduce((sum, row) => sum + row.valor, 0));
 
       let html = '';
       rows.forEach(r => {
@@ -2375,6 +2384,7 @@
           <td>${escapeWasteText(r.prod)}</td>
           <td>${r.lotes.length}</td>
           <td><strong>${fmtNum(r.saldo)}</strong> ${escapeWasteText(r.unit)}</td>
+          <td><strong>${money(r.valor)}</strong></td>
           <td><input type="number" step="0.01" min="0" class="inv-input" value="${raw}" onchange="draftCounts[decodeURIComponent('${safeInlineArg(r.sku)}')]=this.value;renderInventory()" /></td>
           <td>${diffHtml}</td>
           <td><input type="text" class="inv-input" style="width:120px;" placeholder="Motivo" value="${escapeWasteText(draftReasons[r.sku] || '')}" oninput="draftReasons[decodeURIComponent('${safeInlineArg(r.sku)}')]=this.value" /></td>
@@ -2382,11 +2392,11 @@
         </tr>`;
         if (exp) {
           r.lotes.forEach(l => {
-            html += `<tr class="subrow"><td></td><td colspan="8">↳ Lote ${escapeWasteText(l.lot || '-')} • ${escapeWasteText(l.sector)} • Val: ${l.exp.split('-').reverse().join('/')} • ${fmtNum(l.qty)} ${escapeWasteText(l.unit)}</td></tr>`;
+            html += `<tr class="subrow"><td></td><td colspan="9">↳ Lote ${escapeWasteText(l.lot || '-')} • ${escapeWasteText(l.sector)} • Val: ${l.exp.split('-').reverse().join('/')} • ${fmtNum(l.qty)} ${escapeWasteText(l.unit)} • Custo unit.: ${money(Number(l.price)||0)} • Total: ${money((Number(l.qty)||0)*(Number(l.price)||0))}</td></tr>`;
           });
         }
       });
-      document.getElementById('tbody-inv').innerHTML = html || '<tr><td colspan="9" class="sub">Sem itens para inventário.</td></tr>';
+      document.getElementById('tbody-inv').innerHTML = html || '<tr><td colspan="10" class="sub">Sem itens para inventário.</td></tr>';
 
       document.getElementById('inv-history-list').innerHTML = logs.length ? logs.slice(0, 20).map(c => {
         const cls = c.diff < 0 ? 'diff-neg' : (c.diff > 0 ? 'diff-pos' : 'diff-zero');
@@ -2915,16 +2925,13 @@
       const coordinator = document.getElementById('waste-coordinator').value.trim();
       const matchedCost = wasteProductCost(typedProduct, selectedUnit);
       if (!matchedCost || wasteProductKey(matchedCost.product) !== wasteProductKey(typedProduct)) return toast('Pesquise e selecione um produto válido do cadastro desta unidade.');
-      if (!matchedCost.costApproved) return toast('Produto selecionado, mas o custo ainda não foi aprovado. O desperdício não será registrado com valor incorreto.');
       const prod = matchedCost.product;
       const unit = matchedCost.unit || selectedUnit;
-      const resolvedCost = matchedCost.unitCost;
       const reason = document.getElementById('waste-reason').value;
       const notes = document.getElementById('waste-notes').value.trim();
       if (!coordinator) return toast('Informe o nome do coordenador responsável.');
       if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(resolvedCost) || resolvedCost < 0 || !reason) return toast('Informe produto, quantidade e motivo.');
       const ts = new Date(`${date}T12:00:00`).toISOString();
-      const value = Math.round(qty * resolvedCost * 100) / 100;
       const productStockKey = normSku(prod);
       const unitKey = String(unit || 'un').trim().toLowerCase();
       const productBatches = (state.batches || [])
@@ -2941,14 +2948,22 @@
       if (availableStock <= 0) return toast('Não há saldo deste produto no estoque da unidade. Registre a entrada antes de lançar o desperdício.');
       if (qty - availableStock > 0.0001) return toast(`Estoque insuficiente. Disponível: ${fmtNum(availableStock)} ${unit}. Reduza a quantidade do desperdício.`);
       let remainingWaste = qty;
+      let wasteValue = 0;
+      let wasteCostMissing = false;
       for (const batch of productBatches) {
         if (remainingWaste <= 0.0001) break;
         const batchQty = Math.max(0, Number(batch.qty) || 0);
         const deducted = Math.min(batchQty, remainingWaste);
+        const batchUnitCost = Number(batch.price);
+        if (!Number.isFinite(batchUnitCost) || batchUnitCost <= 0) wasteCostMissing = true;
+        else wasteValue += deducted * batchUnitCost;
         batch.qty = Number((batchQty - deducted).toFixed(4));
         remainingWaste = Number((remainingWaste - deducted).toFixed(4));
       }
       if (remainingWaste > 0.0001) return toast('Não foi possível dar baixa no estoque. Nenhum desperdício foi registrado; atualize o estoque e tente novamente.');
+      if (wasteCostMissing) return toast('Há lote sem custo de entrada. Complete o custo do lote antes de registrar o desperdício; nenhuma baixa foi salva.');
+      const value = Math.round(wasteValue * 100) / 100;
+      const resolvedCost = qty > 0 ? value / qty : 0;
       state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:coordinator, coordinator, source:'registro_manual', stockDeducted:true });
       pushAudit('DESCARTE', `${prod} (${fmtNum(qty)} ${unit})`, `${money(value)} • ${reason}`);
       saveState();
