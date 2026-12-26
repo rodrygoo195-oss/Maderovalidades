@@ -2953,6 +2953,7 @@
         if (remainingWaste <= 0.0001) break;
         const batchQty = Math.max(0, Number(batch.qty) || 0);
         const deducted = Math.min(batchQty, remainingWaste);
+        if (deducted <= 0) continue;
         const batchUnitCost = Number(batch.price);
         if (!Number.isFinite(batchUnitCost) || batchUnitCost <= 0) return toast('Há lote sem custo de entrada. Complete o custo do lote antes de registrar o desperdício; nenhuma baixa foi salva.');
         wasteValue += deducted * batchUnitCost;
