@@ -155,6 +155,25 @@ assert.equal(receiveElements['rec-unit'].value, 'un', 'Ambiguous same-name produ
 assert.equal(receiveElements['rec-price'].value, '', 'Ambiguous same-name products must not guess a cost');
 assert.match(receiveElements['rec-product-status'].textContent, /mais de uma apresentação/);
 
+receiveContext.state.productCatalog.push(
+  { store: '0223', name: 'Azeite', unit: 'L', unitCost: 12.3 },
+  { store: '0223', name: 'Produto sem custo', unit: 'un', unitCost: 0 }
+);
+receiveElements['rec-prod'].value = 'Azeite — L';
+receiveElements['rec-unit'].value = 'un';
+receiveElements['rec-price'].value = '';
+receiveContext.receiveFns.syncReceiveProduct();
+assert.equal(receiveElements['rec-unit'].value, 'un', 'Unsupported catalog units must not silently change the receiving unit');
+assert.equal(receiveElements['rec-price'].value, '12.30', 'A valid official cost must still fill when the catalog unit is unsupported');
+assert.match(receiveElements['rec-product-status'].textContent, /unidade "l" não disponível no campo/);
+receiveElements['rec-prod'].value = 'Produto sem custo — un';
+receiveElements['rec-unit'].value = 'un';
+receiveElements['rec-price'].value = '';
+receiveContext.receiveFns.syncReceiveProduct();
+assert.equal(receiveElements['rec-price'].value, '', 'Missing official costs must not overwrite the receiving price');
+assert.match(receiveElements['rec-product-status'].textContent, /custo oficial não disponível/);
+
+
 assert.ok(html.includes('function updateProductCatalogFromPurchase(batch)'), 'Purchases must update the independent product catalog');
 assert.ok(html.includes('out.batches = { batches: state.batches.filter(x => x.store === code), products: (state.productCatalog || []).filter(x => x.store === code) };'), 'Product catalog must sync centrally with the batches module');
 assert.ok(html.includes('wasteProductKey(p.name) === key'), 'Waste cost lookup must use the exact product name, not a selected lot');
