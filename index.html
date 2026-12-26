@@ -2708,7 +2708,9 @@
     // Catálogo de nomes separado da aprovação de custos: reconhecimento não depende de preço aprovado.
     let globalProductLookup = [];
     function normalizeGlobalProductName(value) {
-      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/(\d)\s*gr(?:amas?)?\b/g, '$1g')
+        .replace(/[^a-z0-9]/g, '');
     }
     async function loadGlobalProductLookup() {
       if (!sb || !state.sessionEntered) return;
