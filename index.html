@@ -2676,6 +2676,8 @@
       }).slice(0, 30);
       list.innerHTML = matches.map(item => '<option value="' + escapeWasteText(item.product_name) + '"></option>').join('');
     }
+    let lastCatalogAutofilledUnit = '';
+    let lastCatalogAutofilledPrice = '';
     function applyGlobalProductMatch() {
       const input = document.getElementById('rec-prod');
       const unitSelect = document.getElementById('rec-unit');
@@ -2693,11 +2695,21 @@
       }
       const match = matches[0];
       input.value = match.product_name;
+      if (lastCatalogAutofilledUnit && unitSelect && unitSelect.value === lastCatalogAutofilledUnit) unitSelect.value = 'un';
+      lastCatalogAutofilledUnit = '';
+      if (lastCatalogAutofilledPrice && priceInput && priceInput.value === lastCatalogAutofilledPrice) priceInput.value = '';
+      lastCatalogAutofilledPrice = '';
       const unitMap = { un:'un', unidade:'un', kg:'kg', pct:'pct', cx:'cx', fd:'fd', rl:'rl', lt:'lt', l:'l', pt:'pt', bj:'bj' };
       const unit = unitMap[String(match.unit || '').trim().toLowerCase()];
-      if (unit && unitSelect && [...unitSelect.options].some(option => option.value === unit)) unitSelect.value = unit;
+      if (unit && unitSelect && [...unitSelect.options].some(option => option.value === unit)) {
+        unitSelect.value = unit;
+        lastCatalogAutofilledUnit = unit;
+      }
       if (match.cost_status === 'approved' && Number.isFinite(Number(match.unit_cost)) && Number(match.unit_cost) > 0) {
-        if (priceInput && !priceInput.value) priceInput.value = Number(match.unit_cost).toFixed(2);
+        if (priceInput && !priceInput.value) {
+          priceInput.value = Number(match.unit_cost).toFixed(2);
+          lastCatalogAutofilledPrice = priceInput.value;
+        }
         if (status) status.textContent = 'Produto identificado no catálogo. Unidade conferida' + (unit ? ': ' + String(match.unit).toUpperCase() : '') + '; custo aprovado.';
       } else {
         if (status) status.textContent = 'Produto identificado no catálogo. O custo ainda está pendente de validação e não será preenchido automaticamente.';
