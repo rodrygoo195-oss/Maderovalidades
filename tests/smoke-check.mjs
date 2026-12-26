@@ -77,7 +77,14 @@ for (const icon of manifest.icons) {
   assert.match(workflow, /sharp\(input\)\.resize\(192, 192/);
   assert.match(workflow, /sharp\(input\)\.resize\(512, 512/);
 }
-assert.match(sw, /madero-control-v38/);
+assert.match(sw, /madero-control-v\\d+/, 'Service worker cache version must be explicitly versioned');
+
+assert.match(html, /id="tab-search"/, 'Catalog search tab must exist');
+assert.match(html, /id="catalog-search-input"[^>]*oninput="renderCatalogSearch\(\)"/, 'Catalog search must update as the user types');
+assert.match(html, /function renderCatalogSearch\(\)/, 'Catalog search renderer must exist');
+assert.match(html, /normalizeGlobalProductName\(item\.product_name\)\.includes\(query\)/, 'Catalog search must match any substring of product names');
+assert.match(html, /async function loadGlobalProductLookup\(\)[\\s\\S]*?\.eq\('active', true\)/, 'Search catalog must load active global products');
+assert.match(html, /if \(tab === 'search'\)[\\s\\S]*?loadGlobalProductLookup\(\)\.then\(\(\) => renderCatalogSearch\(\)\)/, 'Opening search must retry loading an empty catalog');
 assert.ok(html.includes('function wasteProductCost(prod, unit)'), 'Waste entry must resolve unit cost from the independent product catalog');
 assert.ok(html.includes('function syncWasteProductCost()'), 'Waste product selection must trigger automatic cost lookup');
 const productStart = html.indexOf('function wasteProductKey');
