@@ -362,7 +362,12 @@ def analyse_image(
     )
     timings["image_selection_ms"] = round((perf_counter() - decode_started) * 1000, 2)
     ocr_started = perf_counter()
-    primary = extract_fields(engine.read(primary_image))
+    try:
+        primary_lines = engine.read(primary_image)
+    finally:
+        primary_image.close()
+    primary = extract_fields(primary_lines)
+    del primary_lines
     timings["primary_ocr_ms"] = round((perf_counter() - ocr_started) * 1000, 2)
     needs_fallback = (
         not primary.get("product")
@@ -384,7 +389,12 @@ def analyse_image(
     original_image = decoded_original_image or decode_image(image_base64, mime_type)
     timings["fallback_image_decode_ms"] = round((perf_counter() - fallback_decode_started) * 1000, 2)
     fallback_ocr_started = perf_counter()
-    original = extract_fields(engine.read(original_image))
+    try:
+        fallback_lines = engine.read(original_image)
+    finally:
+        original_image.close()
+    original = extract_fields(fallback_lines)
+    del fallback_lines
     timings["fallback_ocr_ms"] = round((perf_counter() - fallback_ocr_started) * 1000, 2)
     warnings = [value for value in [primary.get("notes"), original.get("notes")] if value]
     for field, confidence_field, threshold in [
