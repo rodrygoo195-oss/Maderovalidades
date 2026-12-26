@@ -87,7 +87,7 @@ const normalizeStart = html.indexOf('function normalizeGlobalProductName');
 const normalizeEnd = html.indexOf('async function loadGlobalProductLookup', normalizeStart);
 assert.ok(normalizeStart >= 0 && normalizeEnd > normalizeStart, 'Product search normalizer must exist');
 const normalizeContext = {};
-vm.runInNewContext(html.slice(normalizeStart, normalizeEnd) + '\\nthis.normalize = normalizeGlobalProductName;', normalizeContext);
+vm.runInNewContext(html.slice(normalizeStart, normalizeEnd) + '\nthis.normalize = normalizeGlobalProductName;', normalizeContext);
 assert.equal(normalizeContext.normalize('hambúrguer 180g'), 'hamburguer180g');
 assert.equal(normalizeContext.normalize('REST - HAMBURGUER 180 GR BOVINO'), 'resthamburguer180gbovino');
 assert.ok(normalizeContext.normalize('REST - HAMBURGUER 180 GR BOVINO').includes(normalizeContext.normalize('hambúrguer 180g')), 'Search must match 180g against 180 GR catalog names');
