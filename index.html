@@ -2992,21 +2992,48 @@
       document.getElementById('admin-active-users').innerHTML = users.map(u => `<div class="audit-item"><strong>${escapeWasteText(u.storeCode)}</strong> • ${escapeWasteText(u.actor)} (${escapeWasteText(u.roleLabel)})</div>`).join('') || '<div class="sub">Sem sessões.</div>';
     }
 
+    async function canvasToJpegBlob(canvas, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Não foi possível preparar a imagem.')), 'image/jpeg', quality);
+      });
+    }
+    async function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = () => reject(new Error('Não foi possível codificar a imagem.'));
+        reader.readAsDataURL(blob);
+      });
+    }
     async function makeLabelImageVariants(file) {
       const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+      // 1600 px mantém resolução suficiente para etiquetas e reduz bytes e pixels
+      // processados pelo OCR em comparação com a versão anterior de 1800 px.
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
       const w = Math.max(1, Math.round(bitmap.width * scale));
       const h = Math.max(1, Math.round(bitmap.height * scale));
       const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { bitmap.close?.(); throw new Error('Não foi possível preparar a imagem.'); }
       ctx.drawImage(bitmap, 0, 0, w, h);
-      const original = canvas.toDataURL('image/jpeg', 0.84).split(',')[1];
       const enhancedCanvas = document.createElement('canvas'); enhancedCanvas.width = w; enhancedCanvas.height = h;
       const ectx = enhancedCanvas.getContext('2d');
+      if (!ectx) { bitmap.close?.(); throw new Error('Não foi possível preparar a imagem.'); }
       ectx.filter = 'grayscale(1) contrast(1.35) brightness(1.04)';
       ectx.drawImage(bitmap, 0, 0, w, h);
       bitmap.close?.();
-      return { image_base64: original, enhanced_image_base64: enhancedCanvas.toDataURL('image/jpeg', 0.84).split(',')[1], mime_type: 'image/jpeg' };
+      try {
+        const [originalBlob, enhancedBlob] = await Promise.all([
+          canvasToJpegBlob(canvas), canvasToJpegBlob(enhancedCanvas)
+        ]);
+        const [image_base64, enhanced_image_base64] = await Promise.all([
+          blobToBase64(originalBlob), blobToBase64(enhancedBlob)
+        ]);
+        return { image_base64, enhanced_image_base64, mime_type: 'image/jpeg' };
+      } finally {
+        canvas.width = canvas.height = 0;
+        enhancedCanvas.width = enhancedCanvas.height = 0;
+      }
     }
     let labelScannerStream = null;
     function labelScanBeep() {
