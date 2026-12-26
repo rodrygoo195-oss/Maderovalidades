@@ -84,6 +84,10 @@ def read_label(
             decode_image(payload.enhanced_image_base64, payload.mime_type)
             if payload.enhanced_image_base64 else None
         )
+        original_image = (
+            None if payload.enhanced_image_base64
+            else decode_image(payload.image_base64, payload.mime_type)
+        )
         request_image_decode_ms = round((perf_counter() - image_decode_started) * 1000, 2)
         result = analyse_image(
             payload.image_base64,
@@ -91,7 +95,7 @@ def read_label(
             get_engine(),
             payload.enhanced_image_base64,
             payload.existing_products,
-            decoded_original_image=None,
+            decoded_original_image=original_image,
             decoded_enhanced_image=enhanced_image,
         )
         result.setdefault("timings_ms", {})["request_image_decode_ms"] = request_image_decode_ms
