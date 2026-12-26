@@ -2930,7 +2930,7 @@
       const reason = document.getElementById('waste-reason').value;
       const notes = document.getElementById('waste-notes').value.trim();
       if (!coordinator) return toast('Informe o nome do coordenador responsável.');
-      if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(resolvedCost) || resolvedCost < 0 || !reason) return toast('Informe produto, quantidade e motivo.');
+      if (!prod || !Number.isFinite(qty) || qty <= 0 || !reason) return toast('Informe produto, quantidade e motivo.');
       const ts = new Date(`${date}T12:00:00`).toISOString();
       const productStockKey = normSku(prod);
       const unitKey = String(unit || 'un').trim().toLowerCase();

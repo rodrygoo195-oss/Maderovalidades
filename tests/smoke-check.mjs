@@ -130,8 +130,8 @@ assert.ok(html.includes('function updateProductCatalogFromPurchase(batch)'), 'Pu
 assert.ok(html.includes('out.batches = { batches: state.batches.filter(x => x.store === code), products: (state.productCatalog || []).filter(x => x.store === code) };'), 'Product catalog must sync centrally with the batches module');
 assert.ok(html.includes('wasteProductKey(p.name) === key'), 'Waste cost lookup must use the exact product name, not a selected lot');
 assert.ok(html.includes('oninput="syncWasteProductCost()"'), 'Typing a product must update its unit cost');
-assert.ok(html.includes('const resolvedCost = matchedCost.unitCost;'), 'Waste save must use only the matched catalog cost');
-assert.ok(html.includes('Number.isFinite(resolvedCost) || resolvedCost < 0'), 'Waste save must validate the resolved catalog cost');
+assert.ok(html.includes('const resolvedCost = qty > 0 ? value / qty : 0;'), 'Waste save must calculate the final unit cost from the actual FEFO lots deducted');
+assert.ok(!html.includes('Number.isFinite(resolvedCost) || resolvedCost < 0'), 'Waste validation must not read resolvedCost before it is calculated');
 assert.ok(html.includes("if (!matchedCost) return toast('Produto não encontrado ou nome ambíguo. Digite mais parte do nome para identificar um único produto cadastrado nesta unidade.')"), 'Waste registration must accept a unique partial catalog match and reject ambiguous names');
 assert.ok(workflow.includes('android.permission.CAMERA'), 'Generated Android APK must declare camera permission');
 assert.ok(html.includes('Permissão da câmera negada'), 'Camera permission errors must explain Android settings recovery');
