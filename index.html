@@ -2803,14 +2803,15 @@
       if (!sb || !state.sessionEntered || !storeCode) return;
       const { data, error } = await sb.from('mc_global_product_catalog')
         .select('id,product_name,unit,unit_cost,cost_status,active')
-        .eq('active', true).eq('cost_status', 'approved').gt('unit_cost', 0)
+        .eq('active', true)
         .order('product_name');
       if (error) throw error;
       const globalItems = (data || []).map(item => ({
         store: String(storeCode).trim().toUpperCase(),
         name: item.product_name,
         unit: item.unit || 'un',
-        unitCost: Number(item.unit_cost),
+        unitCost: item.cost_status === 'approved' && Number(item.unit_cost) > 0 ? Number(item.unit_cost) : null,
+        costStatus: item.cost_status || 'pending_review',
         globalCatalogId: item.id,
         source: 'catalogo_global'
       }));
@@ -2836,8 +2837,7 @@
       const store = String(state.storeCode || '').trim().toUpperCase();
       const catalog = (state.productCatalog || []).filter(p =>
         String(p.store || '').trim().toUpperCase() === store &&
-        String(p.name || '').trim() &&
-        Number.isFinite(Number(p.unitCost)) && Number(p.unitCost) > 0
+        String(p.name || '').trim()
       );
       const exact = catalog.filter(p => wasteProductKey(p.name) === key);
       const nameMatches = exact.length ? exact : catalog.filter(p => {
@@ -2857,7 +2857,7 @@
     function wasteProductCost(prod, unit) {
       const entry = resolveProductCatalogEntry(prod, unit);
       if (!entry) return null;
-      return { unitCost:Number(entry.unitCost), unit:entry.unit || 'un', product:entry.name };
+      return { unitCost:Number(entry.unitCost), costApproved: entry.costStatus === 'approved' && Number.isFinite(Number(entry.unitCost)) && Number(entry.unitCost) > 0, unit:entry.unit || 'un', product:entry.name };
     }
     function refreshWasteProductOptions() {
       const list = document.getElementById('waste-product-options');
@@ -2882,9 +2882,16 @@
         updateWastePreview(); return;
       }
       if (entry.unit) unitEl.value = entry.unit;
-      costEl.value = (Math.round(Number(entry.unitCost) * 100) / 100).toFixed(2);
-      costEl.dataset.autofilled = 'true';
-      if(statusEl) statusEl.textContent = entry.name + ' • custo unitário carregado: ' + money(Number(entry.unitCost));
+      const costApproved = entry.costStatus === 'approved' && Number.isFinite(Number(entry.unitCost)) && Number(entry.unitCost) > 0;
+      if (costApproved) {
+        costEl.value = (Math.round(Number(entry.unitCost) * 100) / 100).toFixed(2);
+        costEl.dataset.autofilled = 'true';
+        if(statusEl) statusEl.textContent = entry.name + ' • produto selecionado; custo aprovado carregado: ' + money(Number(entry.unitCost));
+      } else {
+        costEl.value = '';
+        costEl.dataset.autofilled = 'false';
+        if(statusEl) statusEl.textContent = entry.name + ' • produto encontrado e unidade preenchida. Custo pendente de aprovação; não será usado no cálculo.';
+      }
       updateWastePreview();
     }
     function updateWastePreview() {
@@ -2903,6 +2910,7 @@
       const coordinator = document.getElementById('waste-coordinator').value.trim();
       const matchedCost = wasteProductCost(typedProduct, selectedUnit);
       if (!matchedCost || wasteProductKey(matchedCost.product) !== wasteProductKey(typedProduct)) return toast('Pesquise e selecione um produto válido do cadastro desta unidade.');
+      if (!matchedCost.costApproved) return toast('Produto selecionado, mas o custo ainda não foi aprovado. O desperdício não será registrado com valor incorreto.');
       const prod = matchedCost.product;
       const unit = matchedCost.unit || selectedUnit;
       const resolvedCost = matchedCost.unitCost;
