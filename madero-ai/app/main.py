@@ -66,11 +66,23 @@ def read_label(
         raise HTTPException(status_code=401, detail="Não autorizado.")
     started_at = perf_counter()
     try:
-        # Validate both uploads before loading/downloading the OCR model.
-        decode_image(payload.image_base64, payload.mime_type)
-        if payload.enhanced_image_base64:
+        # Validate and decode each upload once, then reuse the Pillow images in
+        # the OCR pipeline. The original image is still validated even when an
+        # enhanced copy is supplied, but is only sent to OCR if fallback is needed.
+        original_image = decode_image(payload.image_base64, payload.mime_type)
+        enhanced_image = (
             decode_image(payload.enhanced_image_base64, payload.mime_type)
-        result = analyse_image(payload.image_base64, payload.mime_type, get_engine(), payload.enhanced_image_base64, payload.existing_products)
+            if payload.enhanced_image_base64 else None
+        )
+        result = analyse_image(
+            payload.image_base64,
+            payload.mime_type,
+            get_engine(),
+            payload.enhanced_image_base64,
+            payload.existing_products,
+            decoded_original_image=original_image,
+            decoded_enhanced_image=enhanced_image,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
