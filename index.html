@@ -2665,16 +2665,31 @@
         if (status) status.textContent = 'Não foi possível carregar as sugestões do catálogo. Você ainda pode digitar o produto.';
       }
     }
+    function globalProductSearchTokens(value) {
+      return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
+        .replace(/(\\d)\\s*(?:gr|g|gramas?)\\b/g, '$1')
+        .match(/[a-z]+|\\d+/g) || [];
+    }
+    function findGlobalProductSuggestions(value) {
+      const tokens = globalProductSearchTokens(value);
+      if (!tokens.length) return globalProductLookup || [];
+      return (globalProductLookup || []).filter(item => {
+        const nameTokens = globalProductSearchTokens(item.product_name);
+        return tokens.every(token => nameTokens.some(nameToken => nameToken === token || nameToken.startsWith(token)));
+      });
+    }
     function suggestGlobalProductNames() {
       const input = document.getElementById('rec-prod');
       const list = document.getElementById('global-product-options');
       if (!input || !list) return;
-      const query = normalizeGlobalProductName(input.value);
-      const matches = (globalProductLookup || []).filter(item => {
-        const name = normalizeGlobalProductName(item.product_name);
-        return !query || name.includes(query);
-      }).slice(0, 30);
+      const matches = findGlobalProductSuggestions(input.value).slice(0, 30);
       list.innerHTML = matches.map(item => '<option value="' + escapeWasteText(item.product_name) + '"></option>').join('');
+      const status = document.getElementById('rec-prod-match-status');
+      if (status && input.value.trim() && matches.length) {
+        status.textContent = matches.length === 1
+          ? 'Encontrei uma opção no catálogo. Selecione o nome completo sugerido.'
+          : matches.length + ' opções encontradas. Selecione o produto correto pelo nome completo.';
+      }
     }
     let lastCatalogAutofilledUnit = '';
     let lastCatalogAutofilledPrice = '';
@@ -2692,9 +2707,12 @@
       if (lastCatalogAutofilledPrice && priceInput && priceInput.value === lastCatalogAutofilledPrice) priceInput.value = '';
       lastCatalogAutofilledPrice = '';
       if (matches.length !== 1) {
+        const suggestions = findGlobalProductSuggestions(input.value);
         if (status) status.textContent = matches.length > 1
-          ? 'Há mais de um cadastro compatível. Confira o nome antes de continuar.'
-          : 'Produto ainda não encontrado no catálogo; confira a digitação.';
+          ? 'Há mais de um cadastro com esse nome exato. Selecione o produto correto.'
+          : suggestions.length
+            ? suggestions.length + ' opções parecidas encontradas. Escolha o nome completo na lista de sugestões para preencher a unidade.'
+            : 'Produto ainda não encontrado no catálogo; confira a digitação.';
         return null;
       }
       const match = matches[0];
