@@ -132,11 +132,11 @@ const receiveContext = {
     ]
   },
   document: { getElementById: id => receiveElements[id] || null },
-  wasteProductKey: value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLowerCase().replace(/\\s+/g, ' '),
+  wasteProductKey: value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' '),
   productCatalogKey: (store, name, unit) => [String(store || '').trim().toUpperCase(), String(name || '').trim().toLowerCase(), String(unit || 'un').trim().toLowerCase()].join('|'),
   escapeWasteText: value => String(value ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 };
-vm.runInNewContext(html.slice(receiveStart, receiveEnd) + '\\nthis.receiveFns = { refreshReceiveProductOptions, syncReceiveProduct };', receiveContext);
+vm.runInNewContext(html.slice(receiveStart, receiveEnd) + '\nthis.receiveFns = { refreshReceiveProductOptions, syncReceiveProduct };', receiveContext);
 receiveContext.receiveFns.refreshReceiveProductOptions();
 assert.match(receiveElements['rec-product-options'].innerHTML, /Leite Integral — un/);
 assert.match(receiveElements['rec-product-options'].innerHTML, /Leite Integral — kg/);
