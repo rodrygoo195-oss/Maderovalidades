@@ -111,6 +111,50 @@ assert.equal(productContext.productFns.resolveProductCatalogEntry('Leite Integra
 assert.equal(productContext.productFns.wasteProductCost('LEITE INTEGRAL','L').unitCost, 6,
   'Product lookup must be case-insensitive and independent of lot selection');
 
+// Receiving autocomplete regression tests: preserve same-name products with different units.
+const receiveStart = html.indexOf('function refreshReceiveProductOptions()');
+const receiveEnd = html.indexOf('// O custo do desperdício é resolvido', receiveStart);
+assert.ok(receiveStart >= 0 && receiveEnd > receiveStart, 'Receiving autocomplete helpers must exist');
+const receiveElements = {
+  'rec-product-options': { innerHTML: '' },
+  'rec-prod': { value: '' },
+  'rec-product-status': { textContent: '' },
+  'rec-unit': { value: 'un', options: [{ value: 'un' }, { value: 'kg' }, { value: 'pct' }, { value: 'cx' }] },
+  'rec-price': { value: '' }
+};
+const receiveContext = {
+  state: {
+    storeCode: '0223',
+    productCatalog: [
+      { store: '0223', name: 'Leite Integral', unit: 'un', unitCost: 5.25 },
+      { store: '0223', name: 'Leite Integral', unit: 'kg', unitCost: 8.75 },
+      { store: '0016', name: 'Leite Integral', unit: 'kg', unitCost: 99 }
+    ]
+  },
+  document: { getElementById: id => receiveElements[id] || null },
+  wasteProductKey: value => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toLowerCase().replace(/\\s+/g, ' '),
+  productCatalogKey: (store, name, unit) => [String(store || '').trim().toUpperCase(), String(name || '').trim().toLowerCase(), String(unit || 'un').trim().toLowerCase()].join('|'),
+  escapeWasteText: value => String(value ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+};
+vm.runInNewContext(html.slice(receiveStart, receiveEnd) + '\\nthis.receiveFns = { refreshReceiveProductOptions, syncReceiveProduct };', receiveContext);
+receiveContext.receiveFns.refreshReceiveProductOptions();
+assert.match(receiveElements['rec-product-options'].innerHTML, /Leite Integral — un/);
+assert.match(receiveElements['rec-product-options'].innerHTML, /Leite Integral — kg/);
+assert.doesNotMatch(receiveElements['rec-product-options'].innerHTML, /99/);
+receiveElements['rec-prod'].value = 'Leite Integral — kg';
+receiveContext.receiveFns.syncReceiveProduct();
+assert.equal(receiveElements['rec-prod'].value, 'Leite Integral');
+assert.equal(receiveElements['rec-unit'].value, 'kg');
+assert.equal(receiveElements['rec-price'].value, '8.75');
+assert.match(receiveElements['rec-product-status'].textContent, /custo oficial preenchidos automaticamente/);
+receiveElements['rec-unit'].value = 'un';
+receiveElements['rec-price'].value = '';
+receiveElements['rec-prod'].value = 'Leite Integral';
+receiveContext.receiveFns.syncReceiveProduct();
+assert.equal(receiveElements['rec-unit'].value, 'un', 'Ambiguous same-name products must not overwrite the selected unit');
+assert.equal(receiveElements['rec-price'].value, '', 'Ambiguous same-name products must not guess a cost');
+assert.match(receiveElements['rec-product-status'].textContent, /mais de uma apresentação/);
+
 assert.ok(html.includes('function updateProductCatalogFromPurchase(batch)'), 'Purchases must update the independent product catalog');
 assert.ok(html.includes('out.batches = { batches: state.batches.filter(x => x.store === code), products: (state.productCatalog || []).filter(x => x.store === code) };'), 'Product catalog must sync centrally with the batches module');
 assert.ok(html.includes('wasteProductKey(p.name) === key'), 'Waste cost lookup must use the exact product name, not a selected lot');
