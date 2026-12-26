@@ -2339,6 +2339,11 @@
         const g = map.get(k);
         if (m.type === 'ENTRADA') g.entradas = Number((g.entradas + Number(m.qty || 0)).toFixed(4));
         if (m.type === 'CONSUMO' || m.type === 'DESCARTE') g.saidas = Number((g.saidas + Number(m.qty || 0)).toFixed(4));
+        // Registros manuais antigos de desperdício ainda não baixavam os lotes.
+        // Desconta-os da visão do estoque sem duplicar os novos registros.
+        if (m.type === 'DESCARTE' && m.source === 'registro_manual' && !m.stockDeducted) {
+          g.saldo = Number(Math.max(0, g.saldo - (Number(m.qty) || 0)).toFixed(4));
+        }
       });
       return Array.from(map.values()).sort((a,b) => a.sku.localeCompare(b.sku));
     }
@@ -2920,7 +2925,31 @@
       if (!prod || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(resolvedCost) || resolvedCost < 0 || !reason) return toast('Informe produto, quantidade e motivo.');
       const ts = new Date(`${date}T12:00:00`).toISOString();
       const value = Math.round(qty * resolvedCost * 100) / 100;
-      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:'', prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:coordinator, coordinator, source:'registro_manual' });
+      const productStockKey = normSku(prod);
+      const unitKey = String(unit || 'un').trim().toLowerCase();
+      const productBatches = (state.batches || [])
+        .filter(b => b.store === state.storeCode && normSku(b.sku || b.prod) === productStockKey && String(b.unit || 'un').trim().toLowerCase() === unitKey)
+        .sort((a,b) => String(a.exp || '').localeCompare(String(b.exp || '')));
+      const physicalStock = productBatches.reduce((total,b) => total + Math.max(0, Number(b.qty) || 0), 0);
+      const previousManualWaste = (state.movements || []).filter(m =>
+        m.type === 'DESCARTE' && m.store === state.storeCode &&
+        m.source === 'registro_manual' && !m.stockDeducted &&
+        normSku(m.sku || m.prod) === productStockKey &&
+        String(m.unit || 'un').trim().toLowerCase() === unitKey
+      ).reduce((total,m) => total + Math.max(0, Number(m.qty) || 0), 0);
+      const availableStock = Math.max(0, Number((physicalStock - previousManualWaste).toFixed(4)));
+      if (availableStock <= 0) return toast('Não há saldo deste produto no estoque da unidade. Registre a entrada antes de lançar o desperdício.');
+      if (qty - availableStock > 0.0001) return toast(`Estoque insuficiente. Disponível: ${fmtNum(availableStock)} ${unit}. Reduza a quantidade do desperdício.`);
+      let remainingWaste = qty;
+      for (const batch of productBatches) {
+        if (remainingWaste <= 0.0001) break;
+        const batchQty = Math.max(0, Number(batch.qty) || 0);
+        const deducted = Math.min(batchQty, remainingWaste);
+        batch.qty = Number((batchQty - deducted).toFixed(4));
+        remainingWaste = Number((remainingWaste - deducted).toFixed(4));
+      }
+      if (remainingWaste > 0.0001) return toast('Não foi possível dar baixa no estoque. Nenhum desperdício foi registrado; atualize o estoque e tente novamente.');
+      state.movements.push({ id:`w_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, type:'DESCARTE', store:state.storeCode, sku:productStockKey, prod, qty, unit, unitCost:resolvedCost, value, reason, notes, ts, actor:coordinator, coordinator, source:'registro_manual', stockDeducted:true });
       pushAudit('DESCARTE', `${prod} (${fmtNum(qty)} ${unit})`, `${money(value)} • ${reason}`);
       saveState();
       ['waste-prod','waste-qty','waste-cost','waste-reason','waste-notes'].forEach(id => document.getElementById(id).value = '');
