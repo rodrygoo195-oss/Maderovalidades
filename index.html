@@ -595,6 +595,7 @@
     <nav class="sidebar-menu">
       <button class="sidebar-link active" data-tab="home" onclick="showTab('home')"><span>⌂</span>Dashboard</button>
       <button class="sidebar-link" data-tab="receive" onclick="showTab('receive')"><span>🚚</span>Recebimento</button>
+      <button class="sidebar-link" data-tab="search" onclick="showTab('search')"><span>⌕</span>Pesquise</button>
       <button class="sidebar-link" data-tab="validity" onclick="showTab('validity')"><span>⬡</span>Estoque / Validades</button>
       <button class="sidebar-link" data-tab="inventory" onclick="showTab('inventory')"><span>▤</span>Inventário</button>
       <button class="sidebar-link" data-tab="cash" onclick="showTab('cash')"><span>▣</span>Caixa</button>
@@ -808,6 +809,18 @@
         </div>
 
         <button class="btn btn-block" style="margin-top:14px;" onclick="addBatch()">Registrar Lote</button>
+      </div>
+    </section>
+
+    <!-- TAB: PESQUISA DE PRODUTOS -->
+    <section id="tab-search" class="hidden">
+      <div class="reference-panel" style="max-width:900px;">
+        <div class="reference-panel-title"><h3><span class="gold-symbol">⌕</span> Pesquise produtos</h3><span class="sub">Busca no catálogo cadastrado</span></div>
+        <p class="sub" style="margin-bottom:12px;">Digite parte do nome. Exemplo: <strong>ham</strong> para listar os produtos que contenham esse trecho no nome.</p>
+        <label for="catalog-search-input">Nome ou parte do nome</label>
+        <input id="catalog-search-input" type="search" autocomplete="off" placeholder="Ex.: ham, batata, queijo..." oninput="renderCatalogSearch()" />
+        <div id="catalog-search-summary" class="sub" style="margin:10px 0;" aria-live="polite">Digite para pesquisar no catálogo.</div>
+        <div id="catalog-search-results" class="reference-list"></div>
       </div>
     </section>
 
@@ -2146,7 +2159,7 @@
     }
 
     function showTab(tab) {
-      const tabs = ['home', 'modules', 'validity', 'receive', 'inventory', 'cash', 'waste', 'ai', 'reports', 'kpis', 'admin'];
+      const tabs = ['home', 'modules', 'validity', 'receive', 'search', 'inventory', 'cash', 'waste', 'ai', 'reports', 'kpis', 'admin'];
       tabs.forEach(t => {
         const section = document.getElementById(`tab-${t}`);
         if (section) section.classList.toggle('hidden', t !== tab);
@@ -2158,6 +2171,7 @@
       state.activeTab = tab;
       if (tab === 'home') renderDashboard();
       if (tab === 'validity') renderBatches();
+      if (tab === 'search') renderCatalogSearch();
       if (tab === 'inventory') renderInventory();
       if (tab === 'cash') renderCash();
       if (tab === 'waste') renderWaste();
@@ -2165,6 +2179,44 @@
       if (tab === 'kpis') renderKpis();
       if (tab === 'reports') { renderLosses(); renderAuditLog(); }
       if (tab === 'admin') renderAdminPanel();
+    }
+
+    function renderCatalogSearch() {
+      const input = document.getElementById('catalog-search-input');
+      const results = document.getElementById('catalog-search-results');
+      const summary = document.getElementById('catalog-search-summary');
+      if (!input || !results || !summary) return;
+      const query = normalizeGlobalProductName(input.value);
+      if (!query) {
+        summary.textContent = 'Digite ao menos uma parte do nome para pesquisar.';
+        results.innerHTML = '';
+        return;
+      }
+      const matches = (globalProductLookup || []).filter(item =>
+        normalizeGlobalProductName(item.product_name).includes(query)
+      ).sort((a, b) => a.product_name.localeCompare(b.product_name, 'pt-BR'));
+      summary.textContent = matches.length
+        ? matches.length + ' produto(s) encontrado(s)' + (matches.length > 100 ? ' — exibindo os primeiros 100.' : '.')
+        : 'Nenhum produto encontrado. Tente outro trecho do nome.';
+      results.innerHTML = matches.slice(0, 100).map(item =>
+        '<div class="recent-row" style="justify-content:space-between;gap:12px;">' +
+          '<div style="min-width:0;flex:1;"><strong style="overflow-wrap:anywhere;">' + escapeWasteText(item.product_name) + '</strong>' +
+          '<small>Unidade: ' + escapeWasteText(String(item.unit || '—').toUpperCase()) + '</small></div>' +
+          '<button class="btn btn-ghost btn-sm" type="button" onclick="useCatalogSearchProduct(&quot;' + String(item.id).replace(/[^a-zA-Z0-9_-]/g, '') + '&quot;)">Usar</button>' +
+        '</div>'
+      ).join('');
+    }
+
+    function useCatalogSearchProduct(productId) {
+      const item = (globalProductLookup || []).find(product => String(product.id) === String(productId));
+      if (!item) return toast('Produto não encontrado no catálogo atualizado.');
+      showTab('receive');
+      const input = document.getElementById('rec-prod');
+      if (input) {
+        input.value = item.product_name;
+        applyGlobalProductMatch();
+      }
+      toast('Produto selecionado para recebimento.');
     }
 
     function daysUntil(dateStr) {
