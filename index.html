@@ -2746,26 +2746,33 @@
     // Catálogo de nomes separado da aprovação de custos: reconhecimento não depende de preço aprovado.
     let globalProductLookup = [];
     let globalProductCurrentSuggestions = [];
+    // Evita que a busca rode antes do catálogo terminar de carregar após o login.
+    let globalProductLookupLoaded = false;
+    let globalProductLookupLoading = false;
     function normalizeGlobalProductName(value) {
       return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
         .replace(/(\d)\s*gr(?:amas?)?\b/g, '$1g')
         .replace(/[^a-z0-9]/g, '');
     }
     async function loadGlobalProductLookup() {
-      if (!sb || !state.sessionEntered) return;
+      if (!sb || !state.sessionEntered || globalProductLookupLoaded || globalProductLookupLoading) return;
+      globalProductLookupLoading = true;
       try {
         const { data, error } = await sb.from('mc_global_product_catalog')
           .select('id,product_name,unit,unit_cost,cost_status,active,package_unit,units_per_package')
           .eq('active', true).order('product_name').limit(1000);
         if (error) throw error;
         globalProductLookup = Array.isArray(data) ? data : [];
+        globalProductLookupLoaded = true;
         suggestGlobalProductNames();
       } catch (error) {
         console.warn('Catálogo de nomes indisponível:', error);
         const status = document.getElementById('rec-prod-match-status');
-        if (status) status.textContent = 'Não foi possível carregar as sugestões do catálogo. Você ainda pode digitar o produto.';
+        if (status) status.textContent = 'Não foi possível carregar as sugestões do catálogo. Confira sua conexão e tente novamente.';
         const searchStatus = document.getElementById('catalog-search-summary');
         if (searchStatus) searchStatus.textContent = 'Falha ao carregar o catálogo. Confira sua conexão e tente abrir a aba novamente.';
+      } finally {
+        globalProductLookupLoading = false;
       }
     }
     function globalProductSearchTokens(value) {
@@ -2792,6 +2799,11 @@
       if (!input || !list) return;
       const query = input.value.trim();
       const status = document.getElementById('rec-prod-match-status');
+      if (!globalProductLookupLoaded) {
+        if (status) status.textContent = 'Carregando catálogo de produtos...';
+        if (!globalProductLookupLoading) loadGlobalProductLookup();
+        return;
+      }
       if (query.length < 1) {
         globalProductCurrentSuggestions = [];
         list.innerHTML = '';
