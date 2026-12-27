@@ -2646,17 +2646,25 @@
     }
 
     function renderKpis() {
+      const container = document.getElementById('kpi-pillars-container');
       const mInp = document.getElementById('kpi-month-input');
+      if (!container || !mInp) return;
+      state.kpis = state.kpis && typeof state.kpis === 'object' ? state.kpis : {};
+      state.kpiLocks = state.kpiLocks && typeof state.kpiLocks === 'object' ? state.kpiLocks : {};
       if (!mInp.value) mInp.value = currentMonthPrefix();
       const key = `${state.storeCode}:${mInp.value}`;
       const rec = state.kpis[key] || { pillars: {} };
-      const locked = Boolean(state.kpiLocks?.[key]?.locked);
-      const canEdit = roleCfg().editKpis && !locked;
-      document.getElementById('hdr-lock-badge').classList.toggle('hidden', !locked);
-      document.getElementById('kpi-lock-status').textContent = locked ? '🔒 Fechado' : 'Aberto';
-      document.getElementById('btn-lock-kpi').textContent = locked ? 'Reabrir mês' : 'Fechar mês';
-      document.getElementById('btn-save-kpis').disabled = !canEdit;
-      document.getElementById('kpi-pillars-container').innerHTML = KPI_SCHEMA.map(p => `<div class="accordion"><button class="acc-head" onclick="document.getElementById('acc-${p.id}').classList.toggle('hidden')"><span>${p.title}</span><span>▾</span></button><div class="acc-body" id="acc-${p.id}">${p.items.map(it => { const v = rec.pillars?.[p.id]?.[it.key] || { res: '', ating: '' }; return `<div style="margin-top:8px;"><div class="row sub"><strong>${it.label}</strong><span>${it.meta}</span></div><div class="row"><input id="k-${p.id}-${it.key}-res" placeholder="Real" value="${escapeWasteText(v.res)}" ${canEdit?'':'disabled'} /><input id="k-${p.id}-${it.key}-ating" placeholder="Ating. %" value="${escapeWasteText(v.ating)}" oninput="previewKpisLive()" ${canEdit?'':'disabled'} /></div></div>`; }).join('')}</div></div>`).join('');
+      const locked = Boolean(state.kpiLocks[key]?.locked);
+      const canEdit = Boolean(roleCfg().editKpis) && !locked;
+      const lockBadge = document.getElementById('hdr-lock-badge');
+      const lockStatus = document.getElementById('kpi-lock-status');
+      const lockButton = document.getElementById('btn-lock-kpi');
+      const saveButton = document.getElementById('btn-save-kpis');
+      if (lockBadge) lockBadge.classList.toggle('hidden', !locked);
+      if (lockStatus) lockStatus.textContent = locked ? '🔒 Fechado' : 'Aberto';
+      if (lockButton) lockButton.textContent = locked ? 'Reabrir mês' : 'Fechar mês';
+      if (saveButton) saveButton.disabled = !canEdit;
+      container.innerHTML = KPI_SCHEMA.map(p => `<div class="accordion"><button class="acc-head" onclick="document.getElementById('acc-${p.id}').classList.toggle('hidden')"><span>${p.title}</span><span>▾</span></button><div class="acc-body" id="acc-${p.id}">${p.items.map(it => { const v = rec.pillars?.[p.id]?.[it.key] || { res: '', ating: '' }; return `<div style="margin-top:8px;"><div class="row sub"><strong>${it.label}</strong><span>${it.meta}</span></div><div class="row"><input id="k-${p.id}-${it.key}-res" placeholder="Real" value="${escapeWasteText(v.res)}" ${canEdit?'':'disabled'} /><input id="k-${p.id}-${it.key}-ating" placeholder="Ating. %" value="${escapeWasteText(v.ating)}" oninput="previewKpisLive()" ${canEdit?'':'disabled'} /></div></div>`; }).join('')}</div></div>`).join('');
       previewKpisLive();
     }
 
