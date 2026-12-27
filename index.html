@@ -953,7 +953,7 @@
       <div class="card">
         <strong>Registrar desperdício</strong><div class="sub">Registre cada ocorrência para acompanhar o total diário e mensal.</div>
         <label for="waste-date">Data</label><input id="waste-date" type="date">
-        <label for="waste-prod">Pesquisar produto no cadastro da unidade</label><input id="waste-prod" list="waste-product-options" autocomplete="off" placeholder="Digite o nome ou código e selecione" oninput="syncWasteProductCost()" onchange="syncWasteProductCost()"><datalist id="waste-product-options"></datalist>
+        <label for="waste-prod">Pesquisar produto no cadastro da unidade</label><div class="product-autocomplete"><input id="waste-prod" autocomplete="off" placeholder="Digite o nome ou código e selecione" oninput="suggestWasteProductNames()" onchange="syncWasteProductCost()" onfocus="suggestWasteProductNames()"><div id="waste-product-options" class="product-suggestions" role="listbox" aria-label="Produtos para desperdício"></div></div>
         <div class="sub" id="waste-product-status" aria-live="polite">Pesquise e selecione um produto cadastrado para carregar o custo.</div>
         <div class="row"><div style="flex:1"><label for="waste-qty">Quantidade desperdiçada</label><input id="waste-qty" type="number" min="0.01" step="0.01" placeholder="0,00" oninput="syncWasteProductCost()"></div><div style="width:90px"><label for="waste-unit">Unidade</label><select id="waste-unit" onchange="syncWasteProductCost()"><option>un</option><option>kg</option><option>g</option><option>L</option><option>pct</option><option>cx</option></select></div></div>
         <label for="waste-cost">Custo unitário estimado pelo estoque (R$)</label><input id="waste-cost" type="number" min="0" step="0.01" placeholder="Preenchido automaticamente" readonly>
@@ -3021,9 +3021,9 @@
       if (!entry) return null;
       return { unitCost:Number(entry.unitCost), costApproved: (entry.costStatus === 'approved' || (!entry.costStatus && Number(entry.unitCost) > 0)) && Number.isFinite(Number(entry.unitCost)) && Number(entry.unitCost) > 0, unit:entry.unit || 'un', product:entry.name };
     }
+    let wasteProductNameOptions = [];
+    let wasteProductCurrentSuggestions = [];
     function refreshWasteProductOptions() {
-      const list = document.getElementById('waste-product-options');
-      if (!list) return;
       const store = String(state.storeCode || '').trim().toUpperCase();
       const catalogNames = (state.productCatalog || [])
         .filter(p => String(p.store || '').trim().toUpperCase() === store)
@@ -3032,9 +3032,38 @@
       const stockNames = (state.batches || [])
         .filter(b => String(b.store || '').trim().toUpperCase() === store && Number(b.qty) > 0)
         .map(b => String(b.prod || b.product || '').trim());
-      const names = [...new Set([...catalogNames, ...globalNames, ...stockNames].filter(Boolean))]
+      wasteProductNameOptions = [...new Set([...catalogNames, ...globalNames, ...stockNames].filter(Boolean))]
         .sort((a,b) => a.localeCompare(b, 'pt-BR'));
-      list.innerHTML = names.map(name => '<option value="' + escapeWasteText(name) + '"></option>').join('');
+    }
+    function suggestWasteProductNames() {
+      const input = document.getElementById('waste-prod');
+      const list = document.getElementById('waste-product-options');
+      if (!input || !list) return;
+      refreshWasteProductOptions();
+      const query = wasteProductKey(input.value);
+      if (!query) {
+        wasteProductCurrentSuggestions = [];
+        list.innerHTML = '';
+        list.classList.remove('open');
+        return;
+      }
+      wasteProductCurrentSuggestions = wasteProductNameOptions
+        .filter(name => wasteProductKey(name).includes(query))
+        .slice(0, 12);
+      list.innerHTML = wasteProductCurrentSuggestions.map((name, index) =>
+        '<button type="button" class="product-suggestion" role="option" onmousedown="event.preventDefault()" onclick="selectWasteProductSuggestion(' + index + ')">' +
+        escapeWasteText(name) + '</button>'
+      ).join('');
+      list.classList.toggle('open', wasteProductCurrentSuggestions.length > 0);
+    }
+    function selectWasteProductSuggestion(index) {
+      const input = document.getElementById('waste-prod');
+      const list = document.getElementById('waste-product-options');
+      const name = wasteProductCurrentSuggestions[index];
+      if (!input || !name) return;
+      input.value = name;
+      if (list) { list.classList.remove('open'); list.innerHTML = ''; }
+      syncWasteProductCost();
     }
     function calculateWasteStockUnitCost(prod, unit, requestedQty) {
       const entry = resolveProductCatalogEntry(prod, unit);
