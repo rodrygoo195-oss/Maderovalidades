@@ -610,7 +610,7 @@
       <button class="sidebar-link" data-tab="reports" onclick="showTab('reports')"><span>▥</span>Relatórios</button>
       <button class="sidebar-link" data-tab="modules" onclick="showTab('modules')"><span>▦</span>Módulos</button>
       <button class="sidebar-link" data-tab="reports" onclick="showTab('reports')"><span>☷</span>Auditoria</button>
-      <button class="sidebar-link" data-tab="kpis" onclick="showTab('kpis')"><span>◫</span>Indicadores</button>
+      <button class="sidebar-link" id="sidebar-kpis-link" data-tab="kpis" type="button"><span>◫</span>Indicadores</button>
       <button class="sidebar-link" data-tab="admin" id="sidebar-admin-link" onclick="showTab('admin')"><span>◈</span>Administração</button>
     </nav>
     <div class="sidebar-signature"><b>MADERO</b><span>QUALIDADE<br/>EM CADA DETALHE</span></div>
@@ -2215,6 +2215,12 @@
       if (tab === 'reports') { renderLosses(); renderAuditLog(); }
       if (tab === 'admin') renderAdminPanel();
     }
+
+    // Liga Indicadores por listener direto para evitar falhas do onclick inline no app/APK.
+    document.getElementById('sidebar-kpis-link')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      showTab('kpis');
+    });
 
     function renderCatalogSearch() {
       const input = document.getElementById('catalog-search-input');
