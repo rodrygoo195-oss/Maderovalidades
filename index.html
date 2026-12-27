@@ -2912,6 +2912,34 @@
         String(p.store || '').trim().toUpperCase() === store &&
         String(p.name || '').trim()
       );
+      // Itens que já possuem saldo físico também precisam aparecer na saída,
+      // mesmo que ainda não tenham sido sincronizados no cadastro da unidade.
+      const stockGroups = new Map();
+      (state.batches || []).filter(b =>
+        String(b.store || '').trim().toUpperCase() === store &&
+        String(b.prod || b.product || '').trim() &&
+        Number(b.qty) > 0
+      ).forEach(b => {
+        const name = String(b.prod || b.product).trim();
+        const stockUnit = String(b.unit || 'un').trim().toLowerCase();
+        const groupKey = productCatalogKey(store, name, stockUnit);
+        const group = stockGroups.get(groupKey) || { store, name, unit: stockUnit, totalQty: 0, totalValue: 0 };
+        const q = Math.max(0, Number(b.qty) || 0);
+        const price = Number(b.price) || 0;
+        group.totalQty += q;
+        if (price > 0) group.totalValue += q * price;
+        stockGroups.set(groupKey, group);
+      });
+      stockGroups.forEach((group, groupKey) => {
+        if (catalog.some(p => productCatalogKey(p.store, p.name, p.unit) === groupKey)) return;
+        catalog.push({
+          ...group,
+          key: wasteProductKey(group.name),
+          unitCost: group.totalQty > 0 && group.totalValue > 0 ? group.totalValue / group.totalQty : null,
+          costStatus: group.totalValue > 0 ? 'approved' : 'pending_review',
+          source: 'estoque'
+        });
+      });
       const exact = catalog.filter(p => wasteProductKey(p.name) === key);
       const nameMatches = exact.length ? exact : catalog.filter(p => {
         const name = wasteProductKey(p.name);
@@ -2936,7 +2964,14 @@
       const list = document.getElementById('waste-product-options');
       if (!list) return;
       const store = String(state.storeCode || '').trim().toUpperCase();
-      const names = [...new Set((state.productCatalog || []).filter(p => String(p.store || '').trim().toUpperCase() === store).map(p => String(p.name || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
+      const catalogNames = (state.productCatalog || [])
+        .filter(p => String(p.store || '').trim().toUpperCase() === store)
+        .map(p => String(p.name || '').trim());
+      const stockNames = (state.batches || [])
+        .filter(b => String(b.store || '').trim().toUpperCase() === store && Number(b.qty) > 0)
+        .map(b => String(b.prod || b.product || '').trim());
+      const names = [...new Set([...catalogNames, ...stockNames].filter(Boolean))]
+        .sort((a,b) => a.localeCompare(b, 'pt-BR'));
       list.innerHTML = names.map(name => '<option value="' + escapeWasteText(name) + '"></option>').join('');
     }
     function calculateWasteStockUnitCost(prod, unit, requestedQty) {
