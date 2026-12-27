@@ -140,6 +140,48 @@ Deno.serve(async (request: Request) => {
         const variance = raw.counted - raw.expected;
         return reply(200, { ok: true, intent, store_code: storeCode, expected: raw.expected, counted: raw.counted, variance: round(variance), variance_percent: raw.expected === 0 ? null : round((variance / raw.expected) * 100), baseline_zero: raw.expected === 0, writes_data: false });
       }
+      case "kpis.summarize": {
+        const month = raw.month === undefined ? saoPauloDate().slice(0, 7) : raw.month;
+        if (typeof month !== "string" || !/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+          return reply(422, { error: "month deve estar no formato YYYY-MM." });
+        }
+        // Read the canonical, store-scoped KPI snapshot using the caller's JWT.
+        // RLS on mc_operational_state remains the authorization boundary.
+        const { data: kpiState, error: kpiError } = await supabase
+          .from("mc_operational_state")
+          .select("payload")
+          .eq("store_code", storeCode)
+          .eq("module", "kpis")
+          .limit(1)
+          .maybeSingle();
+        if (kpiError) return reply(503, { error: "Não foi possível consultar os indicadores sincronizados da unidade." });
+        const payload = isRecord(kpiState?.payload) ? kpiState.payload : {};
+        const records = isRecord(payload.records) ? payload.records : {};
+        const locks = isRecord(payload.locks) ? payload.locks : {};
+        const recordKey = `${storeCode}:${month}`;
+        const record = isRecord(records[recordKey]) ? records[recordKey] : null;
+        const lock = isRecord(locks[recordKey]) ? locks[recordKey] : {};
+        const availableMonths = Object.keys(records)
+          .filter((key) => key.startsWith(`${storeCode}:`))
+          .map((key) => key.slice(storeCode.length + 1))
+          .filter((value) => /^\\d{4}-(0[1-9]|1[0-2])$/.test(value))
+          .sort()
+          .slice(-24);
+        return reply(200, {
+          ok: true,
+          intent,
+          store_code: storeCode,
+          month,
+          record_found: Boolean(record),
+          indicators: record && isRecord(record.pillars) ? record.pillars : {},
+          updated_at: record && typeof record.updatedAt === "string" ? record.updatedAt : null,
+          updated_by: record && typeof record.actor === "string" ? record.actor : null,
+          locked: lock.locked === true,
+          available_months: availableMonths,
+          source: "mc_operational_state.kpis",
+          writes_data: false,
+        });
+      }
       case "waste.summarize": {
         // Read the canonical, store-scoped movement snapshot through the caller's
         // JWT. RLS on mc_operational_state remains the authorization boundary.
@@ -186,7 +228,7 @@ Deno.serve(async (request: Request) => {
         });
       }
       default:
-        return reply(422, { error: "Intenção não permitida ou não reconhecida.", allowed_intents: ["expiry.classify", "inventory.find_duplicate", "inventory.compare_count", "waste.summarize"] });
+        return reply(422, { error: "Intenção não permitida ou não reconhecida.", allowed_intents: ["expiry.classify", "inventory.find_duplicate", "inventory.compare_count", "kpis.summarize", "waste.summarize"] });
     }
   } catch {
     return reply(500, { error: "Falha interna ao executar ferramenta. Nenhum dado foi alterado." });
