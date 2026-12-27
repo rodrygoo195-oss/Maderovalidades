@@ -784,10 +784,10 @@
 
         <div class="row">
           <div style="flex:1;">
-            <label for="rec-qty">Quantidade</label>
+            <label id="rec-qty-label" for="rec-qty">Quantidade</label>
             <input id="rec-qty" type="number" step="0.01" placeholder="Ex: 20" />
           </div>
-          <div style="width:90px;">
+          <div id="rec-unit-wrap" style="width:90px;">
             <label for="rec-unit">Unid.</label>
             <select id="rec-unit">
               <option value="un">un</option>
@@ -807,6 +807,7 @@
             <input id="rec-price" type="number" step="0.01" placeholder="Preenchido automaticamente" readonly aria-readonly="true" />
           </div>
         </div>
+        <div id="rec-pack-hint" class="sub" style="margin-top:5px;" aria-live="polite"></div>
 
         <button class="btn btn-block" style="margin-top:14px;" onclick="addBatch()">Registrar Lote</button>
       </div>
@@ -1066,6 +1067,13 @@
         <div id="go-assignment-stores" class="card-soft" style="max-height:340px;overflow:auto;"><div class="sub">Selecione uma conta G.O.</div></div>
         <button class="btn btn-block" style="margin-top:10px;" onclick="saveGoStoreAssignments()">SALVAR LOJAS DO G.O.</button>
         <div class="sub" style="margin-top:7px;">A alteração é validada no banco de dados e não concede permissão de edição operacional.</div>
+      </div>
+      <div class="card" id="admin-packaging-card">
+        <div class="row"><strong>Conversão de embalagens</strong><span class="badge b-green">Admin</span></div>
+        <p class="sub">Defina quantas unidades individuais existem em cada caixa/embalagem. O custo do catálogo continua sendo por unidade individual.</p>
+        <input id="admin-packaging-search" type="search" placeholder="Pesquisar produto..." oninput="filterPackagingAdminRows()" style="margin-bottom:10px;">
+        <div id="admin-packaging-status" class="sub">Carregando produtos...</div>
+        <div id="admin-packaging-list"></div>
       </div>
       <div class="card">
         <strong>Quem está usando (por loja)</strong>
@@ -2245,22 +2253,28 @@
       const sector = document.getElementById('rec-sector').value;
       const exp = document.getElementById('rec-exp').value;
       const mfg = document.getElementById('rec-mfg')?.value || '';
-      const qty = Number(document.getElementById('rec-qty').value);
-      const unit = document.getElementById('rec-unit').value;
+      const purchaseQty = Number(document.getElementById('rec-qty').value);
+      const selectedGlobal = (globalProductLookup || []).find(item => normalizeGlobalProductName(item.product_name) === normalizeGlobalProductName(prod));
+      const packageFactor = Number(selectedGlobal?.units_per_package || selectedGlobal?.unitsPerPackage || 0);
+      const packageUnit = String(selectedGlobal?.package_unit || selectedGlobal?.packageUnit || '').trim().toLowerCase();
+      const unit = String(selectedGlobal?.unit || document.getElementById('rec-unit').value || 'un').trim().toLowerCase();
+      const qty = packageFactor > 0 && packageUnit ? purchaseQty * packageFactor : purchaseQty;
       const price = Number(document.getElementById('rec-price').value) || 0;
-      if (!prod || !exp || qty <= 0 || !Number.isFinite(qty)) return toast('Preencha produto, validade e quantidade válida.');
+      if (!prod || !exp || purchaseQty <= 0 || !Number.isFinite(purchaseQty) || !Number.isFinite(qty)) return toast('Preencha produto, validade e quantidade válida.');
+      if (packageFactor > 0 && packageUnit && !Number.isInteger(qty) && ['un','unidade'].includes(unit)) return toast('A conversão resultou em quantidade fracionada de unidades. Confira o fator cadastrado.');
       if (!Number.isFinite(price) || price <= 0) return toast('Este produto ainda não tem custo aprovado no catálogo. Solicite ao administrador que cadastre o custo antes de registrar a entrada.');
       if (mfg && mfg > exp) return toast('A fabricação não pode ser posterior à validade.');
       if (!isValidIsoDate(exp) || (mfg && !isValidIsoDate(mfg))) return toast('Data de validade ou fabricação inválida.');
 
       const batchId = `b_${crypto.randomUUID()}`;
-      const batch = { id: batchId, store: state.storeCode, sku, prod, lot, sector, exp, mfg, qty, qtyReceived: qty, unit, price, createdAt: new Date().toISOString() };
+      const batch = { id: batchId, store: state.storeCode, sku, prod, lot, sector, exp, mfg, qty, qtyReceived: qty, unit, price, purchaseQty, purchaseUnit: packageFactor > 0 && packageUnit ? packageUnit : unit, conversionFactor: packageFactor > 0 && packageUnit ? packageFactor : 1, createdAt: new Date().toISOString() };
       state.batches.push(batch);
       updateProductCatalogFromPurchase(batch);
-      state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, ts: new Date().toISOString() });
-      pushAudit('LOTE', `Recebido: ${sku} • ${prod} (${qty} ${unit})`);
+      state.movements.push({ id:`m_${crypto.randomUUID()}`, type: 'ENTRADA', store: state.storeCode, sku, prod, lot, qty, unit, ts: new Date().toISOString(), purchaseQty, purchaseUnit: packageFactor > 0 && packageUnit ? packageUnit : unit, conversionFactor: packageFactor > 0 && packageUnit ? packageFactor : 1 });
+      pushAudit('LOTE', `Recebido: ${sku} • ${prod} (${purchaseQty} ${packageFactor > 0 && packageUnit ? packageUnit : unit} = ${fmtNum(qty)} ${unit})`);
       saveState();
       ['rec-sku','rec-prod','rec-lot','rec-qty','rec-price','rec-exp','rec-mfg'].forEach(id => document.getElementById(id).value = '');
+      applyGlobalProductMatch();
       toast('Lote registrado!');
       showTab('home'); renderAll();
     }
@@ -2732,7 +2746,7 @@
       if (!sb || !state.sessionEntered) return;
       try {
         const { data, error } = await sb.from('mc_global_product_catalog')
-          .select('id,product_name,unit,unit_cost,cost_status,active')
+          .select('id,product_name,unit,unit_cost,cost_status,active,package_unit,units_per_package')
           .eq('active', true).order('product_name').limit(1000);
         if (error) throw error;
         globalProductLookup = Array.isArray(data) ? data : [];
@@ -2780,6 +2794,12 @@
       const status = document.getElementById('rec-prod-match-status');
       if (!input) return null;
       const query = normalizeGlobalProductName(input.value);
+      const qtyLabel = document.getElementById('rec-qty-label');
+      const unitWrap = document.getElementById('rec-unit-wrap');
+      const packHint = document.getElementById('rec-pack-hint');
+      if (qtyLabel) qtyLabel.textContent = 'Quantidade';
+      if (unitWrap) unitWrap.style.display = '';
+      if (packHint) packHint.textContent = '';
       if (!query) { if (status) status.textContent = 'Os produtos cadastrados aparecerão como sugestões.'; return null; }
       const matches = (globalProductLookup || []).filter(item => normalizeGlobalProductName(item.product_name) === query);
       if (lastCatalogAutofilledUnit && unitSelect && unitSelect.value === lastCatalogAutofilledUnit) unitSelect.value = 'un';
@@ -2802,6 +2822,13 @@
       if (unit && unitSelect && [...unitSelect.options].some(option => option.value === unit)) {
         unitSelect.value = unit;
         lastCatalogAutofilledUnit = unit;
+      }
+      const packageFactor = Number(match.units_per_package || match.unitsPerPackage || 0);
+      const packageUnit = String(match.package_unit || match.packageUnit || '').trim().toLowerCase();
+      if (packageFactor > 0 && packageUnit) {
+        if (qtyLabel) qtyLabel.textContent = 'Quantidade de ' + packageUnit.toUpperCase();
+        if (unitWrap) unitWrap.style.display = 'none';
+        if (packHint) packHint.textContent = 'Conversão cadastrada: 1 ' + packageUnit.toUpperCase() + ' = ' + fmtNum(packageFactor) + ' ' + String(unit || 'un').toUpperCase() + '. O estoque será atualizado em unidades individuais.';
       }
       const approvedGlobalCost = match.cost_status === 'approved' && Number.isFinite(Number(match.unit_cost)) && Number(match.unit_cost) > 0
         ? Number(match.unit_cost) : 0;
@@ -2832,7 +2859,7 @@
     async function loadGlobalProductCatalogForStore(storeCode = state.storeCode) {
       if (!sb || !state.sessionEntered || !storeCode) return;
       const { data, error } = await sb.from('mc_global_product_catalog')
-        .select('id,product_name,unit,unit_cost,cost_status,active')
+        .select('id,product_name,unit,unit_cost,cost_status,active,package_unit,units_per_package')
         .eq('active', true)
         .order('product_name');
       if (error) throw error;
@@ -2840,6 +2867,8 @@
         store: String(storeCode).trim().toUpperCase(),
         name: item.product_name,
         unit: item.unit || 'un',
+        packageUnit: item.package_unit || null,
+        unitsPerPackage: Number(item.units_per_package) > 0 ? Number(item.units_per_package) : null,
         unitCost: item.cost_status === 'approved' && Number(item.unit_cost) > 0 ? Number(item.unit_cost) : null,
         costStatus: item.cost_status || 'pending_review',
         globalCatalogId: item.id,
@@ -3264,12 +3293,79 @@
       }
     }
 
+
+    let packagingAdminItems = [];
+    async function loadPackagingAdminCatalog() {
+      const card = document.getElementById('admin-packaging-card');
+      if (!card) return;
+      const allowed = state.role === 'administrativo';
+      card.classList.toggle('hidden', !allowed);
+      if (!allowed || !sb) return;
+      const status = document.getElementById('admin-packaging-status');
+      if (status) status.textContent = 'Carregando catálogo global...';
+      try {
+        const { data, error } = await sb.from('mc_global_product_catalog')
+          .select('id,product_name,unit,active,package_unit,units_per_package')
+          .eq('active', true).order('product_name').limit(2000);
+        if (error) throw error;
+        packagingAdminItems = Array.isArray(data) ? data : [];
+        renderPackagingAdminRows();
+      } catch (err) {
+        if (status) status.textContent = 'Não foi possível carregar o cadastro de embalagens: ' + (err.message || 'erro de acesso.');
+      }
+    }
+    function renderPackagingAdminRows() {
+      const list = document.getElementById('admin-packaging-list');
+      const status = document.getElementById('admin-packaging-status');
+      if (!list) return;
+      const q = normalizeGlobalProductName(document.getElementById('admin-packaging-search')?.value || '');
+      const items = packagingAdminItems.filter(item => !q || normalizeGlobalProductName(item.product_name).includes(q));
+      if (status) status.textContent = items.length + ' produto(s) encontrados. Informe a unidade de compra e quantas unidades individuais vêm em cada embalagem.';
+      list.innerHTML = items.map(item => {
+        const id = String(item.id);
+        const pu = String(item.package_unit || '');
+        const factor = Number(item.units_per_package || 0);
+        return '<div class="card-soft packaging-admin-row" data-packaging-id="' + escapeWasteText(id) + '" style="margin:8px 0;padding:10px;">' +
+          '<strong>' + escapeWasteText(item.product_name) + '</strong><div class="sub">Unidade/custo do catálogo: ' + escapeWasteText(String(item.unit || 'un').toUpperCase()) + ' individual</div>' +
+          '<div class="row" style="margin-top:8px;align-items:end;"><div style="width:90px"><label>Embalagem</label><select class="pack-unit"><option value="">Sem conversão</option>' +
+          ['cx','fd','pct','pt','bj','rl'].map(u => '<option value="' + u + '"' + (pu===u?' selected':'') + '>' + u.toUpperCase() + '</option>').join('') +
+          '</select></div><div style="flex:1"><label>Unidades por embalagem</label><input class="pack-factor" type="number" min="0.0001" step="0.0001" value="' + (factor || '') + '" placeholder="Ex.: 40"></div>' +
+          '<button class="btn btn-sm" onclick="saveProductPackaging(\'' + escapeWasteText(id) + '\')">Salvar</button></div></div>';
+      }).join('') || '<div class="sub">Nenhum produto encontrado.</div>';
+    }
+    function filterPackagingAdminRows() { renderPackagingAdminRows(); }
+    async function saveProductPackaging(id) {
+      if (state.role !== 'administrativo') return toast('Somente o administrador pode alterar conversões.');
+      const row = [...document.querySelectorAll('.packaging-admin-row')].find(el => el.dataset.packagingId === String(id));
+      if (!row) return;
+      const packageUnit = row.querySelector('.pack-unit').value || null;
+      const rawFactor = row.querySelector('.pack-factor').value.trim();
+      const factor = rawFactor === '' ? null : Number(rawFactor);
+      if ((packageUnit && (!Number.isFinite(factor) || factor <= 0)) || (!packageUnit && rawFactor !== '')) return toast('Informe a unidade da embalagem e um fator maior que zero, ou limpe os dois campos.');
+      if (!packageUnit && factor !== null) return toast('Selecione a unidade da embalagem.');
+      try {
+        const { error } = await sb.from('mc_global_product_catalog').update({
+          package_unit: packageUnit, units_per_package: packageUnit ? factor : null
+        }).eq('id', id);
+        if (error) throw error;
+        const item = packagingAdminItems.find(x => String(x.id) === String(id));
+        if (item) { item.package_unit = packageUnit; item.units_per_package = packageUnit ? factor : null; }
+        const lookupItem = (globalProductLookup || []).find(x => String(x.id) === String(id));
+        if (lookupItem) { lookupItem.package_unit = packageUnit; lookupItem.units_per_package = packageUnit ? factor : null; }
+        toast('Conversão salva no catálogo global.');
+        renderPackagingAdminRows();
+      } catch (err) {
+        toast('Não foi possível salvar. Confirme se sua conta possui permissão de administrador: ' + (err.message || 'erro.'));
+      }
+    }
+
     function renderAdminPanel() {
       const canManageAccessRequests = ['administrativo', 'gestor'].includes(state.role);
       const accessRequestsCard = document.getElementById('admin-access-requests-card');
       if (accessRequestsCard) accessRequestsCard.classList.toggle('hidden', !canManageAccessRequests);
       if (canManageAccessRequests) loadAccessRequests();
       loadGoStoreAssignments();
+      loadPackagingAdminCatalog();
       const today = todayLocalIso();
       const cashToday = Object.entries(state.cashClose || {}).filter(([k]) => k.endsWith(`:${today}`)).reduce((a, [, v]) => a + (Number(v?.value) || 0), 0);
       document.getElementById('admin-summary-grid').innerHTML = `<div class="stat-box"><div class="stat-val" style="color:var(--green-light);">${money(cashToday)}</div><div class="sub">Caixa hoje</div></div><div class="stat-box"><div class="stat-val">${state.batches.length}</div><div class="sub">Lotes ativos</div></div><div class="stat-box"><div class="stat-val">${(state.inventoryLogs || []).length}</div><div class="sub">Inventários</div></div>`;
