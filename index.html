@@ -804,7 +804,7 @@
           </div>
           <div style="flex:1;">
             <label for="rec-price">Custo unit. (R$)</label>
-            <input id="rec-price" type="number" step="0.01" placeholder="0,00" />
+            <input id="rec-price" type="number" step="0.01" placeholder="Preenchido automaticamente" readonly aria-readonly="true" />
           </div>
         </div>
 
@@ -2249,6 +2249,7 @@
       const unit = document.getElementById('rec-unit').value;
       const price = Number(document.getElementById('rec-price').value) || 0;
       if (!prod || !exp || qty <= 0 || !Number.isFinite(qty)) return toast('Preencha produto, validade e quantidade válida.');
+      if (!Number.isFinite(price) || price <= 0) return toast('Este produto ainda não tem custo aprovado no catálogo. Solicite ao administrador que cadastre o custo antes de registrar a entrada.');
       if (mfg && mfg > exp) return toast('A fabricação não pode ser posterior à validade.');
       if (!isValidIsoDate(exp) || (mfg && !isValidIsoDate(mfg))) return toast('Data de validade ou fabricação inválida.');
 
@@ -2802,15 +2803,29 @@
         unitSelect.value = unit;
         lastCatalogAutofilledUnit = unit;
       }
-      if (match.cost_status === 'approved' && Number.isFinite(Number(match.unit_cost)) && Number(match.unit_cost) > 0) {
-        if (priceInput && !priceInput.value) {
-          priceInput.value = Number(match.unit_cost).toFixed(2);
-          lastCatalogAutofilledPrice = priceInput.value;
-        }
-        if (status) status.textContent = 'Produto identificado no catálogo. Unidade conferida' + (unit ? ': ' + String(match.unit).toUpperCase() : '') + '; custo aprovado.';
-      } else {
-        if (status) status.textContent = 'Produto identificado no catálogo. O custo ainda está pendente de validação e não será preenchido automaticamente.';
+      const approvedGlobalCost = match.cost_status === 'approved' && Number.isFinite(Number(match.unit_cost)) && Number(match.unit_cost) > 0
+        ? Number(match.unit_cost) : 0;
+      const localKey = productCatalogKey(state.storeCode, match.product_name, unit || unitSelect?.value || 'un');
+      const localEntry = (state.productCatalog || []).find(item =>
+        productCatalogKey(item.store, item.name, item.unit) === localKey &&
+        Number(item.unitCost) > 0
+      );
+      const currentStockBatches = (state.batches || []).filter(batch =>
+        String(batch.store || '').trim().toUpperCase() === String(state.storeCode || '').trim().toUpperCase() &&
+        normSku(batch.prod || batch.product) === normSku(match.product_name) &&
+        String(batch.unit || 'un').trim().toLowerCase() === String(unit || unitSelect?.value || 'un').trim().toLowerCase() &&
+        Number(batch.qty) > 0 && Number(batch.price) > 0
+      );
+      const stockQty = currentStockBatches.reduce((sum,batch) => sum + Number(batch.qty), 0);
+      const stockValue = currentStockBatches.reduce((sum,batch) => sum + Number(batch.qty) * Number(batch.price), 0);
+      const knownCost = approvedGlobalCost || (stockQty > 0 ? stockValue / stockQty : 0) || Number(localEntry?.unitCost || 0);
+      if (priceInput) {
+        priceInput.value = knownCost > 0 ? knownCost.toFixed(2) : '';
+        if (knownCost > 0) lastCatalogAutofilledPrice = priceInput.value;
       }
+      if (status) status.textContent = 'Produto identificado no catálogo. Unidade conferida' +
+        (unit ? ': ' + String(match.unit).toUpperCase() : '') +
+        (knownCost > 0 ? '; custo unitário preenchido automaticamente.' : '; custo ainda não cadastrado/aprovado. Solicite ao administrador a definição do custo no catálogo antes de receber este item.');
       return match;
     }
 
