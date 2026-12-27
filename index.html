@@ -2912,6 +2912,22 @@
         String(p.store || '').trim().toUpperCase() === store &&
         String(p.name || '').trim()
       );
+      // Mantém o catálogo global como fonte de nomes/unidades na saída,
+      // mesmo se a sincronização do cadastro local da filial estiver atrasada.
+      (globalProductLookup || []).forEach(item => {
+        const name = String(item.product_name || '').trim();
+        if (!name) return;
+        const unit = String(item.unit || 'un').trim().toLowerCase();
+        const key = productCatalogKey(store, name, unit);
+        if (!catalog.some(p => productCatalogKey(p.store, p.name, p.unit) === key)) {
+          catalog.push({
+            store, name, unit, key: wasteProductKey(name),
+            unitCost: item.cost_status === 'approved' && Number(item.unit_cost) > 0 ? Number(item.unit_cost) : null,
+            costStatus: item.cost_status || 'pending_review',
+            source: 'catalogo_global'
+          });
+        }
+      });
       // Itens que já possuem saldo físico também precisam aparecer na saída,
       // mesmo que ainda não tenham sido sincronizados no cadastro da unidade.
       const stockGroups = new Map();
@@ -2967,10 +2983,11 @@
       const catalogNames = (state.productCatalog || [])
         .filter(p => String(p.store || '').trim().toUpperCase() === store)
         .map(p => String(p.name || '').trim());
+      const globalNames = (globalProductLookup || []).map(p => String(p.product_name || '').trim());
       const stockNames = (state.batches || [])
         .filter(b => String(b.store || '').trim().toUpperCase() === store && Number(b.qty) > 0)
         .map(b => String(b.prod || b.product || '').trim());
-      const names = [...new Set([...catalogNames, ...stockNames].filter(Boolean))]
+      const names = [...new Set([...catalogNames, ...globalNames, ...stockNames].filter(Boolean))]
         .sort((a,b) => a.localeCompare(b, 'pt-BR'));
       list.innerHTML = names.map(name => '<option value="' + escapeWasteText(name) + '"></option>').join('');
     }
