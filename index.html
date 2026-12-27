@@ -44,6 +44,12 @@
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .row-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
     .sub { font-size: 12px; color: var(--muted); }
+    .product-autocomplete { position:relative; }
+    .product-suggestions { display:none; position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:45; max-height:260px; overflow-y:auto; background:#17140f; border:1px solid rgba(214,164,67,.55); border-radius:10px; box-shadow:0 12px 28px rgba(0,0,0,.55); }
+    .product-suggestions.open { display:block; }
+    .product-suggestion { display:block; width:100%; min-height:44px; padding:10px 12px; border:0; border-bottom:1px solid rgba(214,164,67,.16); background:transparent; color:var(--text); text-align:left; font-size:13px; cursor:pointer; }
+    .product-suggestion:last-child { border-bottom:0; }
+    .product-suggestion:active { background:rgba(214,164,67,.18); }
     .badge {
       display: inline-flex; align-items: center; gap: 4px;
       padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
@@ -754,8 +760,10 @@
         <input id="rec-sku" placeholder="Ex: SKU-101" />
 
         <label for="rec-prod">Nome do produto</label>
-        <input id="rec-prod" list="global-product-options" placeholder="Digite ou selecione um produto cadastrado" oninput="suggestGlobalProductNames()" onchange="applyGlobalProductMatch()" />
-        <datalist id="global-product-options"></datalist>
+        <div class="product-autocomplete">
+          <input id="rec-prod" autocomplete="off" placeholder="Digite ou selecione um produto cadastrado" oninput="suggestGlobalProductNames()" onchange="applyGlobalProductMatch()" onfocus="suggestGlobalProductNames()" />
+          <div id="global-product-options" class="product-suggestions" role="listbox" aria-label="Produtos cadastrados"></div>
+        </div>
         <div id="rec-prod-match-status" class="sub" style="margin-top:4px;" aria-live="polite">Os produtos cadastrados aparecerão como sugestões.</div>
 
         <label for="rec-lot">Lote</label>
@@ -2737,6 +2745,7 @@
     }
     // Catálogo de nomes separado da aprovação de custos: reconhecimento não depende de preço aprovado.
     let globalProductLookup = [];
+    let globalProductCurrentSuggestions = [];
     function normalizeGlobalProductName(value) {
       return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
         .replace(/(\d)\s*gr(?:amas?)?\b/g, '$1g')
@@ -2781,14 +2790,33 @@
       const input = document.getElementById('rec-prod');
       const list = document.getElementById('global-product-options');
       if (!input || !list) return;
-      const matches = findGlobalProductSuggestions(input.value).slice(0, 30);
-      list.innerHTML = matches.map(item => '<option value="' + escapeWasteText(item.product_name) + '"></option>').join('');
+      const query = input.value.trim();
       const status = document.getElementById('rec-prod-match-status');
-      if (status && input.value.trim() && matches.length) {
-        status.textContent = matches.length === 1
-          ? 'Encontrei uma opção no catálogo. Selecione o nome completo sugerido.'
-          : matches.length + ' opções encontradas. Selecione o produto correto pelo nome completo.';
+      if (query.length < 1) {
+        globalProductCurrentSuggestions = [];
+        list.innerHTML = '';
+        list.classList.remove('open');
+        if (status) status.textContent = 'Digite parte do nome para pesquisar no catálogo global.';
+        return;
       }
+      globalProductCurrentSuggestions = findGlobalProductSuggestions(query).slice(0, 15);
+      list.innerHTML = globalProductCurrentSuggestions.map((item, index) =>
+        '<button type="button" class="product-suggestion" role="option" onclick="selectGlobalProductSuggestion(' + index + ')">' +
+        escapeWasteText(item.product_name) + '</button>'
+      ).join('');
+      list.classList.toggle('open', globalProductCurrentSuggestions.length > 0);
+      if (status) status.textContent = globalProductCurrentSuggestions.length
+        ? globalProductCurrentSuggestions.length + ' produto(s) encontrado(s). Toque no nome correto para selecionar.'
+        : 'Nenhum produto encontrado com esse trecho. Confira a digitação ou peça ao ADM para cadastrar.';
+    }
+    function selectGlobalProductSuggestion(index) {
+      const item = globalProductCurrentSuggestions[index];
+      const input = document.getElementById('rec-prod');
+      const list = document.getElementById('global-product-options');
+      if (!item || !input) return;
+      input.value = item.product_name;
+      if (list) { list.classList.remove('open'); list.innerHTML = ''; }
+      applyGlobalProductMatch();
     }
     let lastCatalogAutofilledUnit = '';
     let lastCatalogAutofilledPrice = '';
