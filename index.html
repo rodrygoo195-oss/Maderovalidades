@@ -946,8 +946,8 @@
         <label for="waste-date">Data</label><input id="waste-date" type="date">
         <label for="waste-prod">Pesquisar produto no cadastro da unidade</label><input id="waste-prod" list="waste-product-options" autocomplete="off" placeholder="Digite o nome ou código e selecione" oninput="syncWasteProductCost()" onchange="syncWasteProductCost()"><datalist id="waste-product-options"></datalist>
         <div class="sub" id="waste-product-status" aria-live="polite">Pesquise e selecione um produto cadastrado para carregar o custo.</div>
-        <div class="row"><div style="flex:1"><label for="waste-qty">Quantidade desperdiçada</label><input id="waste-qty" type="number" min="0.01" step="0.01" placeholder="0,00"></div><div style="width:90px"><label for="waste-unit">Unidade</label><select id="waste-unit"><option>un</option><option>kg</option><option>g</option><option>L</option><option>pct</option><option>cx</option></select></div></div>
-        <label for="waste-cost">Custo unitário cadastrado (R$)</label><input id="waste-cost" type="number" min="0" step="0.01" placeholder="Preenchido automaticamente" readonly>
+        <div class="row"><div style="flex:1"><label for="waste-qty">Quantidade desperdiçada</label><input id="waste-qty" type="number" min="0.01" step="0.01" placeholder="0,00" oninput="syncWasteProductCost()"></div><div style="width:90px"><label for="waste-unit">Unidade</label><select id="waste-unit" onchange="syncWasteProductCost()"><option>un</option><option>kg</option><option>g</option><option>L</option><option>pct</option><option>cx</option></select></div></div>
+        <label for="waste-cost">Custo unitário estimado pelo estoque (R$)</label><input id="waste-cost" type="number" min="0" step="0.01" placeholder="Preenchido automaticamente" readonly>
         <label for="waste-coordinator">Nome do coordenador responsável</label><input id="waste-coordinator" type="text" maxlength="100" placeholder="Nome de quem está registrando">
         <label for="waste-reason">Motivo</label><select id="waste-reason"><option value="">Selecione o motivo</option><option>Vencimento</option><option>Preparo incorreto</option><option>Erro de armazenamento</option><option>Contaminação</option><option>Queda ou acidente</option><option>Sobra de produção</option><option>Outro</option></select>
         <label for="waste-notes">Observação (opcional)</label><textarea id="waste-notes" rows="2" placeholder="Detalhes da ocorrência"></textarea>
@@ -2881,6 +2881,38 @@
       const names = [...new Set((state.productCatalog || []).filter(p => String(p.store || '').trim().toUpperCase() === store).map(p => String(p.name || '').trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'pt-BR'));
       list.innerHTML = names.map(name => '<option value="' + escapeWasteText(name) + '"></option>').join('');
     }
+    function calculateWasteStockUnitCost(prod, unit, requestedQty) {
+      const entry = resolveProductCatalogEntry(prod, unit);
+      if (!entry) return { error: 'Produto não identificado de forma única.' };
+      const store = String(state.storeCode || '').trim().toUpperCase();
+      const stockUnit = String(entry.unit || unit || 'un').trim().toLowerCase();
+      const productKey = normSku(entry.name);
+      const batches = (state.batches || [])
+        .filter(b => String(b.store || '').trim().toUpperCase() === store &&
+          normSku(b.prod || b.product) === productKey &&
+          String(b.unit || 'un').trim().toLowerCase() === stockUnit &&
+          Number(b.qty) > 0)
+        .sort((a,b) => String(a.exp || '').localeCompare(String(b.exp || '')));
+      const available = batches.reduce((sum,b) => sum + Math.max(0, Number(b.qty) || 0), 0);
+      if (available <= 0) return { error: 'Produto encontrado, mas sem saldo no estoque desta unidade.', entry };
+      const qty = Number(requestedQty) > 0 ? Number(requestedQty) : available;
+      if (qty - available > 0.0001) return { error: 'Estoque insuficiente. Disponível: ' + fmtNum(available) + ' ' + stockUnit + '.', entry, available };
+      let remaining = qty;
+      let totalValue = 0;
+      for (const batch of batches) {
+        if (remaining <= 0.0001) break;
+        const batchQty = Math.max(0, Number(batch.qty) || 0);
+        const take = Math.min(batchQty, remaining);
+        const batchCost = Number(batch.price);
+        if (take > 0 && (!Number.isFinite(batchCost) || batchCost <= 0)) {
+          return { error: 'Há lote sem custo de entrada. Complete o custo no estoque.', entry, available };
+        }
+        totalValue += take * batchCost;
+        remaining = Number((remaining - take).toFixed(4));
+      }
+      if (remaining > 0.0001) return { error: 'Não foi possível calcular o custo de todo o saldo selecionado.', entry, available };
+      return { entry, available, unitCost: totalValue / qty, totalValue, qty, unit: entry.unit || stockUnit };
+    }
     function syncWasteProductCost() {
       const prodEl = document.getElementById('waste-prod');
       const unitEl = document.getElementById('waste-unit');
@@ -2889,7 +2921,11 @@
       refreshWasteProductOptions();
       const key = wasteProductKey(prodEl.value);
       const statusEl = document.getElementById('waste-product-status');
-      if (!key) { costEl.value = ''; costEl.dataset.autofilled = 'false'; if(statusEl) statusEl.textContent='Pesquise e selecione um produto cadastrado para carregar o custo.'; updateWastePreview(); return; }
+      if (!key) {
+        costEl.value = ''; costEl.dataset.autofilled = 'false';
+        if(statusEl) statusEl.textContent='Pesquise e selecione um produto cadastrado para carregar o custo do estoque.';
+        updateWastePreview(); return;
+      }
       const entry = resolveProductCatalogEntry(prodEl.value, unitEl.value);
       if (!entry) {
         costEl.value = ''; costEl.dataset.autofilled = 'false';
@@ -2897,16 +2933,16 @@
         updateWastePreview(); return;
       }
       if (entry.unit) unitEl.value = entry.unit;
-      const costApproved = (entry.costStatus === 'approved' || (!entry.costStatus && Number(entry.unitCost) > 0)) && Number.isFinite(Number(entry.unitCost)) && Number(entry.unitCost) > 0;
-      if (costApproved) {
-        costEl.value = (Math.round(Number(entry.unitCost) * 100) / 100).toFixed(2);
-        costEl.dataset.autofilled = 'true';
-        if(statusEl) statusEl.textContent = entry.name + ' • produto selecionado; custo aprovado carregado: ' + money(Number(entry.unitCost));
-      } else {
-        costEl.value = '';
-        costEl.dataset.autofilled = 'false';
-        if(statusEl) statusEl.textContent = entry.name + ' • produto encontrado e unidade preenchida. Custo pendente de aprovação; não será usado no cálculo.';
+      const qty = Number(document.getElementById('waste-qty')?.value || 0);
+      const estimate = calculateWasteStockUnitCost(entry.name, entry.unit || unitEl.value, qty);
+      if (!estimate || estimate.error) {
+        costEl.value = ''; costEl.dataset.autofilled = 'false';
+        if(statusEl) statusEl.textContent = entry.name + ' • ' + (estimate?.error || 'Não foi possível calcular o custo pelo estoque.');
+        updateWastePreview(); return;
       }
+      costEl.value = (Math.round(estimate.unitCost * 100) / 100).toFixed(2);
+      costEl.dataset.autofilled = 'true';
+      if(statusEl) statusEl.textContent = entry.name + ' • custo unitário médio estimado pelos lotes FEFO: ' + money(estimate.unitCost) + (qty > 0 ? ' • total estimado: ' + money(estimate.totalValue) : ' • informe a quantidade para estimar o valor exato');
       updateWastePreview();
     }
     function updateWastePreview() {
