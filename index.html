@@ -951,6 +951,12 @@
         <div class="stat-box"><div class="stat-val" id="waste-month-count">0</div><div class="sub">Registros no mês</div></div>
       </div>
       <div class="card">
+        <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px"><strong>Limpeza dos testes</strong><div class="sub">Remove os lançamentos de desperdício desta unidade. Não altera o saldo atual do estoque nem o catálogo.</div></div>
+          <button class="btn btn-block" style="background:#a83232;color:#fff;max-width:220px" onclick="clearWasteRecords()">Limpar registros</button>
+        </div>
+      </div>
+      <div class="card">
         <strong>Registrar desperdício</strong><div class="sub">Registre cada ocorrência para acompanhar o total diário e mensal.</div>
         <label for="waste-date">Data</label><input id="waste-date" type="date">
         <label for="waste-prod">Pesquisar produto no cadastro da unidade</label><div class="product-autocomplete"><input id="waste-prod" autocomplete="off" placeholder="Digite o nome ou código e selecione" oninput="suggestWasteProductNames()" onchange="syncWasteProductCost()" onfocus="suggestWasteProductNames()"><div id="waste-product-options" class="product-suggestions" role="listbox" aria-label="Produtos para desperdício"></div></div>
@@ -3199,6 +3205,22 @@
       const wasteCostEl = document.getElementById('waste-cost'); if (wasteCostEl) delete wasteCostEl.dataset.autofilled;
       renderWaste(); renderLosses(); toast('Desperdício registrado.');
     }
+    function clearWasteRecords() {
+      if (!roleCfg().batches) return toast('Sem permissão para limpar desperdícios.');
+      if (!state.sessionEntered || !state.storeCode) return toast('Entre no sistema e selecione uma unidade.');
+      const store = state.storeCode;
+      const count = (state.movements || []).filter(m => m.type === 'DESCARTE' && m.store === store).length;
+      if (!count) return toast('Não há lançamentos de desperdício para limpar nesta unidade.');
+      if (!confirm(`Apagar os ${count} lançamento(s) de desperdício desta unidade? O saldo atual do estoque, catálogo e demais módulos serão mantidos. Esta ação não pode ser desfeita.`)) return;
+      state.movements = (state.movements || []).filter(m => !(m.type === 'DESCARTE' && m.store === store));
+      pushAudit('LIMPEZA_DESPERDICIO', `${count} lançamento(s) de desperdício removido(s); saldo atual do estoque preservado.`);
+      saveState();
+      renderWaste();
+      renderLosses();
+      renderAll();
+      toast(`${count} lançamento(s) de desperdício removido(s).`);
+    }
+
     function renderWaste() {
       refreshWasteProductOptions();
       const all = wasteMovements().sort((a,b) => String(b.ts).localeCompare(String(a.ts)));
