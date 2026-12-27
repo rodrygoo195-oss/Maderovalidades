@@ -2849,9 +2849,23 @@
         String(p.store || '').trim().toUpperCase() === String(storeCode).trim().toUpperCase()
       );
       const byKey = new Map();
-      [...localItems, ...globalItems].forEach(item => {
+      localItems.forEach(item => {
         const key = productCatalogKey(item.store, item.name, item.unit);
-        if (!byKey.has(key) || item.source === 'catalogo_global') byKey.set(key, item);
+        byKey.set(key, item);
+      });
+      globalItems.forEach(item => {
+        const key = productCatalogKey(item.store, item.name, item.unit);
+        const local = byKey.get(key);
+        const globalHasApprovedCost = Number(item.unitCost) > 0 && item.costStatus === 'approved';
+        // O catálogo global fornece nome/unidade, mas um custo pendente não pode apagar
+        // o custo real já apurado pelas compras desta unidade.
+        byKey.set(key, {
+          ...(local || {}),
+          ...item,
+          unitCost: globalHasApprovedCost ? Number(item.unitCost) : (Number(local?.unitCost) > 0 ? Number(local.unitCost) : null),
+          costStatus: globalHasApprovedCost ? 'approved' : (Number(local?.unitCost) > 0 ? (local.costStatus || 'approved') : item.costStatus),
+          costSource: globalHasApprovedCost ? 'catalogo_global' : (Number(local?.unitCost) > 0 ? (local.costSource || 'compras_da_unidade') : item.costSource)
+        });
       });
       state.productCatalog = [
         ...(state.productCatalog || []).filter(p => String(p.store || '').trim().toUpperCase() !== String(storeCode).trim().toUpperCase()),
