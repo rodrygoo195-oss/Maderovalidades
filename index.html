@@ -534,7 +534,19 @@
       body { padding-bottom: 20px; }
     }
 \n  
-  </style>
+  
+    /* Desktop: mantém todos os itens da navegação acessíveis em telas mais baixas. */
+    @media(min-width:761px){
+      .reference-sidebar .sidebar-menu{
+        flex:1 1 auto;
+        min-height:0;
+        overflow-y:auto;
+        overscroll-behavior-y:contain;
+        align-content:start;
+        padding-right:4px;
+      }
+    }
+</style>
 </head>
 <body>
 
