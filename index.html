@@ -2760,16 +2760,21 @@
       }
     }
     function globalProductSearchTokens(value) {
-      return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
-        .replace(/(\\d)\\s*(?:gr|g|gramas?)\\b/g, '$1')
-        .match(/[a-z]+|\\d+/g) || [];
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/(\d)\s*(?:gr|g|gramas?)\b/g, '$1')
+        .match(/[a-z]+|\d+/g) || [];
     }
     function findGlobalProductSuggestions(value) {
+      const query = normalizeGlobalProductName(value);
+      if (!query) return globalProductLookup || [];
       const tokens = globalProductSearchTokens(value);
-      if (!tokens.length) return globalProductLookup || [];
       return (globalProductLookup || []).filter(item => {
+        const normalizedName = normalizeGlobalProductName(item.product_name);
+        if (normalizedName.includes(query)) return true;
         const nameTokens = globalProductSearchTokens(item.product_name);
-        return tokens.every(token => nameTokens.some(nameToken => nameToken === token || nameToken.startsWith(token)));
+        return tokens.length > 0 && tokens.every(token =>
+          nameTokens.some(nameToken => nameToken === token || nameToken.startsWith(token))
+        );
       });
     }
     function suggestGlobalProductNames() {
