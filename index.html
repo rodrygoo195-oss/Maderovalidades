@@ -3087,9 +3087,9 @@
         .filter(name => wasteProductKey(name).includes(query))
         .slice(0, 24);
       const groupOf = name => {
-        if (/^PP(?:\\s|-)/i.test(name)) return 'PP';
-        if (/^AF(?:\\s|-)/i.test(name)) return 'AF';
-        if (/^VAR(?:\\s|-)/i.test(name)) return 'VAR';
+        if (/^PP(?:\s|-)/i.test(name)) return 'PP';
+        if (/^AF(?:\s|-)/i.test(name)) return 'AF';
+        if (/^VAR(?:\s|-)/i.test(name)) return 'VAR';
         return 'OUTROS';
       };
       const groupOrder = ['PP', 'AF', 'VAR', 'OUTROS'];
