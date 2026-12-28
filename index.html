@@ -535,6 +535,17 @@
     }
 \n  
   
+    /* Desktop: menu compacto para manter Relatórios e Convites visíveis em telas menores. */
+    @media(min-width:761px){
+      .reference-sidebar{padding-top:18px;padding-bottom:12px}
+      .sidebar-brand{padding-bottom:16px}
+      .reference-sidebar .sidebar-menu{
+        flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;
+        align-content:start;gap:4px;padding:1px 4px 4px 0
+      }
+      .reference-sidebar .sidebar-link{min-height:39px;padding:0 11px;gap:11px;font-size:14px}
+      .reference-sidebar .sidebar-link span{font-size:19px}
+    }
     /* Desktop: mantém todos os itens da navegação acessíveis em telas mais baixas. */
     @media(min-width:761px){
       .reference-sidebar .sidebar-menu{
@@ -622,8 +633,7 @@
       <button class="sidebar-link" data-tab="ai" onclick="showTab('ai')"><span>✦</span>Madero AI</button>
       <button class="sidebar-link" data-tab="reports" onclick="showTab('reports')"><span>▥</span>Relatórios</button>
       <button class="sidebar-link" data-tab="modules" onclick="showTab('modules')"><span>▦</span>Módulos</button>
-      <button class="sidebar-link" data-tab="reports" onclick="showTab('reports')"><span>☷</span>Auditoria</button>
-      <button class="sidebar-link" data-tab="admin" id="sidebar-admin-link" onclick="showTab('admin')"><span>◈</span>Administração</button>
+      <button class="sidebar-link" data-tab="admin" id="sidebar-admin-link" onclick="showTab('admin')"><span>◈</span>Convites / Acessos</button>
     </nav>
     <div class="sidebar-signature"><b>MADERO</b><span>QUALIDADE<br/>EM CADA DETALHE</span></div>
     <div class="sidebar-version">Madero Control • Premium</div>
@@ -2165,6 +2175,7 @@
       if (kpiLink) kpiLink.classList.remove('hidden');
       const canManageAccess = ['administrativo', 'gestor', 'go'].includes(state.role);
       document.getElementById('module-admin')?.classList.toggle('hidden', !canManageAccess);
+      document.getElementById('sidebar-admin-link')?.classList.toggle('hidden', !canManageAccess);
       document.getElementById('cash-value-input').disabled = !cfg.cash;
       document.getElementById('btn-save-cash').disabled = !cfg.cash;
     }
