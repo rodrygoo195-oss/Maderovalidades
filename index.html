@@ -50,6 +50,7 @@
     .product-suggestion { display:block; width:100%; min-height:44px; padding:10px 12px; border:0; border-bottom:1px solid rgba(214,164,67,.16); background:transparent; color:var(--text); text-align:left; font-size:13px; cursor:pointer; }
     .product-suggestion:last-child { border-bottom:0; }
     .product-suggestion:active { background:rgba(214,164,67,.18); }
+    .product-suggestion-group { padding:7px 12px 5px; color:var(--gold); background:#211b12; border-bottom:1px solid rgba(214,164,67,.2); font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
     .badge {
       display: inline-flex; align-items: center; gap: 4px;
       padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
@@ -3084,11 +3085,25 @@
       }
       wasteProductCurrentSuggestions = wasteProductNameOptions
         .filter(name => wasteProductKey(name).includes(query))
-        .slice(0, 12);
-      list.innerHTML = wasteProductCurrentSuggestions.map((name, index) =>
-        '<button type="button" class="product-suggestion" role="option" onmousedown="event.preventDefault()" onclick="selectWasteProductSuggestion(' + index + ')">' +
-        escapeWasteText(name) + '</button>'
-      ).join('');
+        .slice(0, 24);
+      const groupOf = name => {
+        if (/^PP(?:\\s|-)/i.test(name)) return 'PP';
+        if (/^AF(?:\\s|-)/i.test(name)) return 'AF';
+        if (/^VAR(?:\\s|-)/i.test(name)) return 'VAR';
+        return 'OUTROS';
+      };
+      const groupOrder = ['PP', 'AF', 'VAR', 'OUTROS'];
+      list.innerHTML = groupOrder.map(group => {
+        const entries = wasteProductCurrentSuggestions
+          .map((name, index) => ({ name, index }))
+          .filter(item => groupOf(item.name) === group);
+        if (!entries.length) return '';
+        const heading = '<div class="product-suggestion-group">' + group + '</div>';
+        return heading + entries.map(item =>
+          '<button type="button" class="product-suggestion" role="option" onmousedown="event.preventDefault()" onclick="selectWasteProductSuggestion(' + item.index + ')">' +
+          escapeWasteText(item.name) + '</button>'
+        ).join('');
+      }).join('');
       list.classList.toggle('open', wasteProductCurrentSuggestions.length > 0);
     }
     function selectWasteProductSuggestion(index) {
