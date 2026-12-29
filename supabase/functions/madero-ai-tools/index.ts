@@ -3,6 +3,8 @@ import { extractBatchRows } from "./batch-payload.ts";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 
+const MAX_REQUEST_BYTES = 16 * 1024;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
